@@ -60,6 +60,10 @@ declare global {
       toggleSaved: (id: number) => Promise<boolean>
       searchArticles: (query: string) => Promise<(Article & { feed_title: string })[]>
       getUnreadCounts: () => Promise<UnreadCount[]>
+      fetchFeed: (id: number) => Promise<{ title: string; newArticles: number }>
+      refreshAllFeeds: () => Promise<number>
+      importOpml: () => Promise<number>
+      exportOpml: () => Promise<boolean>
       onMenuAddFeed: (callback: () => void) => () => void
       onMenuImportOpml: (callback: () => void) => () => void
       onMenuExportOpml: (callback: () => void) => () => void
@@ -90,6 +94,12 @@ export default function App() {
   }, [])
 
   const loadArticles = useCallback(async () => {
+    if (searchQuery) {
+      const data = await window.electronAPI.searchArticles(searchQuery)
+      setArticles(data)
+      return
+    }
+
     let feedId: number | null = selectedFeedId
     if (viewFilter === 'favorites') feedId = null
     if (viewFilter === 'saved') feedId = null
@@ -106,7 +116,7 @@ export default function App() {
       data = await window.electronAPI.getArticles(feedId, { limit: 200 })
     }
     setArticles(data)
-  }, [selectedFeedId, viewFilter])
+  }, [selectedFeedId, viewFilter, searchQuery])
 
   useEffect(() => {
     loadFeeds()
@@ -115,8 +125,10 @@ export default function App() {
 
   useEffect(() => {
     loadArticles()
-    setSelectedArticleId(null)
-    setSelectedArticle(null)
+    if (!searchQuery) {
+      setSelectedArticleId(null)
+      setSelectedArticle(null)
+    }
   }, [loadArticles])
 
   const handleSelectFeed = useCallback((feedId: number | null) => {
@@ -203,16 +215,6 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [selectedArticleId, articles, handleNavigateArticle, handleToggleFavorite, loadUnreadCounts])
 
-  useEffect(() => {
-    const cleanupAddFeed = window.electronAPI.onMenuAddFeed(() => {
-      const url = prompt('Introduce la URL del feed RSS:')
-      if (url) {
-        handleAddFeed(url)
-      }
-    })
-    return cleanupAddFeed
-  }, [feeds])
-
   const handleAddFeed = useCallback(async (url: string) => {
     try {
       const feedData = await window.electronAPI.addFeed({
@@ -222,11 +224,60 @@ export default function App() {
       if (feedData) {
         loadFeeds()
         loadUnreadCounts()
+        loadArticles()
       }
     } catch (err) {
       console.error('Error adding feed:', err)
     }
-  }, [loadFeeds, loadUnreadCounts])
+  }, [loadFeeds, loadUnreadCounts, loadArticles])
+
+  const handleRefreshFeed = useCallback(async (feedId: number | null) => {
+    if (feedId) {
+      await window.electronAPI.fetchFeed(feedId)
+    } else {
+      await window.electronAPI.refreshAllFeeds()
+    }
+    loadFeeds()
+    loadUnreadCounts()
+    loadArticles()
+  }, [loadFeeds, loadUnreadCounts, loadArticles])
+
+  const handleSearch = useCallback((query: string) => {
+    setSearchQuery(query)
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark)
+  }, [isDark])
+
+  useEffect(() => {
+    const cleanupAddFeed = window.electronAPI.onMenuAddFeed(() => {
+      const url = prompt('Introduce la URL del feed RSS:')
+      if (url) {
+        handleAddFeed(url)
+      }
+    })
+    const cleanupImport = window.electronAPI.onMenuImportOpml(async () => {
+      const count = await window.electronAPI.importOpml()
+      if (count > 0) {
+        loadFeeds()
+        loadUnreadCounts()
+        loadArticles()
+      }
+    })
+    const cleanupExport = window.electronAPI.onMenuExportOpml(async () => {
+      await window.electronAPI.exportOpml()
+    })
+    const cleanupDarkMode = window.electronAPI.onMenuToggleDarkMode((dark) => {
+      setIsDark(dark)
+    })
+    return () => {
+      cleanupAddFeed()
+      cleanupImport()
+      cleanupExport()
+      cleanupDarkMode()
+    }
+  }, [feeds, loadFeeds, loadUnreadCounts, loadArticles, handleAddFeed])
 
   return (
     <div className="flex h-screen w-screen bg-[#0f0f1a]">
@@ -235,10 +286,12 @@ export default function App() {
         unreadCounts={unreadCounts}
         selectedFeedId={selectedFeedId}
         viewFilter={viewFilter}
+        searchQuery={searchQuery}
         onSelectFeed={handleSelectFeed}
         onSetViewFilter={setViewFilter}
         onAddFeed={handleAddFeed}
-        onRefresh={loadFeeds}
+        onRefresh={() => handleRefreshFeed(selectedFeedId)}
+        onSearch={handleSearch}
       />
       <ArticleList
         articles={articles}

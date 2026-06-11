@@ -1,4 +1,4 @@
-import { app, BrowserWindow, nativeTheme, Menu } from 'electron'
+import { app, BrowserWindow, nativeTheme, Menu, dialog } from 'electron'
 import path from 'path'
 import { initDatabase, closeDatabase } from './database'
 import { registerIpcHandlers } from './ipc-handlers'
@@ -27,7 +27,7 @@ function createWindow(): void {
     win.show()
   })
 
-  const menuTemplate: Electron.MenuItemConstructorOptions[] = [
+  const menuTemplate = [
     {
       label: 'Archivo',
       submenu: [
@@ -36,14 +36,14 @@ function createWindow(): void {
         { label: 'Importar OPML', click: () => win.webContents.send('menu:importOpml') },
         { label: 'Exportar OPML', click: () => win.webContents.send('menu:exportOpml') },
         { type: 'separator' },
-        isDev ? { label: 'Recargar', accelerator: 'CmdOrCtrl+R', role: 'reload' } : null,
+        ...(isDev ? [{ label: 'Recargar', accelerator: 'CmdOrCtrl+R', role: 'reload' }] : []),
         { label: 'Salir', accelerator: 'CmdOrCtrl+Q', role: 'quit' },
-      ].filter(Boolean),
+      ],
     },
     {
       label: 'Ver',
       submenu: [
-        { label: 'Modo Oscuro', type: 'checkbox', checked: nativeTheme.shouldUseDarkColors, click: (menuItem) => {
+        { label: 'Modo Oscuro', type: 'checkbox', checked: nativeTheme.shouldUseDarkColors, click: (menuItem: Electron.MenuItem) => {
           win.webContents.send('menu:toggleDarkMode', menuItem.checked)
         }},
         { type: 'separator' },
@@ -58,13 +58,18 @@ function createWindow(): void {
       label: 'Ayuda',
       submenu: [
         { label: 'Acerca de OpenRSS', click: () => {
-          win.webContents.send('menu:about')
+          dialog.showMessageBox(win, {
+            type: 'info',
+            title: 'Acerca de OpenRSS',
+            message: 'OpenRSS v1.0.0',
+            detail: 'Lector RSS de escritorio moderno y rápido.\n\nCreado con Electron, React, TypeScript y SQLite.\n\n© 2024 OpenRSS',
+          })
         }},
       ],
     },
   ]
 
-  const menu = Menu.buildFromTemplate(menuTemplate)
+  const menu = Menu.buildFromTemplate(menuTemplate as any)
   Menu.setApplicationMenu(menu)
 
   if (isDev) {

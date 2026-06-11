@@ -32,21 +32,33 @@ contextBridge.exposeInMainWorld('electronAPI', {
   searchArticles: (query: string) => ipcRenderer.invoke('db:searchArticles', query),
   getUnreadCounts: () => ipcRenderer.invoke('db:getUnreadCounts'),
 
+  // Fetch/refresh
+  fetchFeed: (id: number) => ipcRenderer.invoke('db:fetchFeed', id),
+  refreshAllFeeds: () => ipcRenderer.invoke('db:refreshAllFeeds'),
+
+  // OPML
+  importOpml: () => ipcRenderer.invoke('db:importOpml'),
+  exportOpml: () => ipcRenderer.invoke('db:exportOpml'),
+
   // Event listeners (menu actions from main process)
   onMenuAddFeed: (callback: () => void) => {
-    ipcRenderer.on('menu:addFeed', callback)
-    return () => ipcRenderer.removeListener('menu:addFeed', callback)
+    const handler = () => callback()
+    ipcRenderer.on('menu:addFeed', handler)
+    return () => ipcRenderer.removeListener('menu:addFeed', handler)
   },
   onMenuImportOpml: (callback: () => void) => {
-    ipcRenderer.on('menu:importOpml', callback)
-    return () => ipcRenderer.removeListener('menu:importOpml', callback)
+    const handler = () => callback()
+    ipcRenderer.on('menu:importOpml', handler)
+    return () => ipcRenderer.removeListener('menu:importOpml', handler)
   },
   onMenuExportOpml: (callback: () => void) => {
-    ipcRenderer.on('menu:exportOpml', callback)
-    return () => ipcRenderer.removeListener('menu:exportOpml', callback)
+    const handler = () => callback()
+    ipcRenderer.on('menu:exportOpml', handler)
+    return () => ipcRenderer.removeListener('menu:exportOpml', handler)
   },
   onMenuToggleDarkMode: (callback: (isDark: boolean) => void) => {
-    ipcRenderer.on('menu:toggleDarkMode', (_event, isDark) => callback(isDark))
-    return () => ipcRenderer.removeListener('menu:toggleDarkMode', callback)
+    const handler = (_event: Electron.IpcRendererEvent, isDark: boolean) => callback(isDark)
+    ipcRenderer.on('menu:toggleDarkMode', handler)
+    return () => ipcRenderer.removeListener('menu:toggleDarkMode', handler)
   },
 })

@@ -6,16 +6,17 @@ interface Props {
   unreadCounts: UnreadCount[]
   selectedFeedId: number | null
   viewFilter: 'all' | 'unread' | 'favorites' | 'saved'
+  searchQuery: string
   onSelectFeed: (id: number | null) => void
   onSetViewFilter: (filter: 'all' | 'unread' | 'favorites' | 'saved') => void
   onAddFeed: (url: string) => void
   onRefresh: () => void
+  onSearch: (query: string) => void
 }
 
-export default function Sidebar({ feeds, unreadCounts, selectedFeedId, viewFilter, onSelectFeed, onSetViewFilter, onAddFeed }: Props) {
+export default function Sidebar({ feeds, unreadCounts, selectedFeedId, viewFilter, searchQuery, onSelectFeed, onSetViewFilter, onAddFeed, onRefresh, onSearch }: Props) {
   const [isAdding, setIsAdding] = useState(false)
   const [newFeedUrl, setNewFeedUrl] = useState('')
-  const [searchText, setSearchText] = useState('')
 
   const getUnreadCount = (feedId: number) => {
     const item = unreadCounts.find(u => u.id === feedId)
@@ -30,7 +31,11 @@ export default function Sidebar({ feeds, unreadCounts, selectedFeedId, viewFilte
     }
   }
 
-  const categories = [...new Set(feeds.filter(f => f.category).map(f => f.category as string))].sort()
+  const filteredFeeds = searchQuery
+    ? feeds.filter(f => f.title.toLowerCase().includes(searchQuery.toLowerCase()) || f.url.toLowerCase().includes(searchQuery.toLowerCase()))
+    : feeds
+
+  const categories = [...new Set(filteredFeeds.filter(f => f.category).map(f => f.category as string))].sort()
 
   return (
     <aside className="w-64 h-full bg-[#1a1a2e] flex flex-col shrink-0 border-r border-white/5">
@@ -42,9 +47,9 @@ export default function Sidebar({ feeds, unreadCounts, selectedFeedId, viewFilte
         <div className="relative">
           <input
             type="text"
-            placeholder="Buscar feeds..."
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
+            placeholder="Buscar artículos..."
+            value={searchQuery}
+            onChange={(e) => onSearch(e.target.value)}
             className="w-full bg-white/5 text-sm text-gray-200 placeholder-gray-500 rounded-lg px-3 py-2 outline-none focus:ring-1 focus:ring-accent/50"
           />
           <svg className="absolute right-2.5 top-2.5 w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -89,15 +94,26 @@ export default function Sidebar({ feeds, unreadCounts, selectedFeedId, viewFilte
 
       <div className="px-3 py-2 mt-1 flex items-center justify-between border-t border-white/5">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500">Feeds</h2>
-        <button
-          onClick={() => setIsAdding(!isAdding)}
-          className="btn-icon"
-          title="Añadir feed"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-          </svg>
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={onRefresh}
+            className="btn-icon"
+            title="Actualizar feeds"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+          <button
+            onClick={() => setIsAdding(!isAdding)}
+            className="btn-icon"
+            title="Añadir feed"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       {isAdding && (
@@ -123,7 +139,7 @@ export default function Sidebar({ feeds, unreadCounts, selectedFeedId, viewFilte
         {categories.map(cat => (
           <div key={cat}>
             <div className="text-xs font-medium text-gray-500 uppercase tracking-wider px-3 py-1.5 mt-2">{cat}</div>
-            {feeds.filter(f => f.category === cat).map(feed => (
+            {filteredFeeds.filter(f => f.category === cat).map(feed => (
               <FeedItem
                 key={feed.id}
                 feed={feed}
@@ -134,7 +150,7 @@ export default function Sidebar({ feeds, unreadCounts, selectedFeedId, viewFilte
             ))}
           </div>
         ))}
-        {feeds.filter(f => !f.category).map(feed => (
+        {filteredFeeds.filter(f => !f.category).map(feed => (
           <FeedItem
             key={feed.id}
             feed={feed}

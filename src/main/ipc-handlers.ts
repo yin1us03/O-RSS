@@ -1,5 +1,7 @@
-import { ipcMain } from 'electron'
+import { ipcMain, dialog } from 'electron'
 import { getDatabase } from './database'
+import { fetchAndParseFeed, generateOpml, parseOpml } from './feed-fetcher'
+import fs from 'fs'
 
 export function registerIpcHandlers(): void {
   const db = getDatabase()
@@ -12,13 +14,31 @@ export function registerIpcHandlers(): void {
     return db.prepare('SELECT * FROM feeds WHERE id = ?').get(id)
   })
 
-  ipcMain.handle('db:addFeed', (_event, feed: { title: string; url: string; feed_url?: string; description?: string; icon?: string; category?: string }) => {
+  ipcMain.handle('db:addFeed', async (_event, feed: { title: string; url: string; feed_url?: string; description?: string; icon?: string; category?: string }) => {
     const stmt = db.prepare(`
       INSERT INTO feeds (title, url, feed_url, description, icon, category)
       VALUES (?, ?, ?, ?, ?, ?)
     `)
     const result = stmt.run(feed.title, feed.url, feed.feed_url || null, feed.description || null, feed.icon || null, feed.category || null)
-    return result.lastInsertRowid
+    const feedId = result.lastInsertRowid as number
+
+    try {
+      const parsed = await fetchAndParseFeed(feed.url)
+      db.prepare('UPDATE feeds SET title = ?, description = ?, icon = ?, feed_url = ? WHERE id = ?').run(
+        parsed.title || feed.title, parsed.description || '', parsed.icon || '', parsed.feed_url || feed.url, feedId
+      )
+      const insertArticle = db.prepare(`
+        INSERT OR IGNORE INTO articles (feed_id, guid, title, author, summary, content, content_html, url, image_url, published_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `)
+      for (const article of parsed.articles) {
+        insertArticle.run(feedId, article.guid, article.title, article.author, article.summary, article.content, article.content_html, article.url, article.image_url, article.published_at || null)
+      }
+    } catch (err) {
+      console.error('Error fetching feed after add:', err)
+    }
+
+    return feedId
   })
 
   ipcMain.handle('db:deleteFeed', (_event, id: number) => {
@@ -143,5 +163,100 @@ export function registerIpcHandlers(): void {
       LEFT JOIN articles a ON a.feed_id = f.id AND a.is_read = 0
       GROUP BY f.id
     `).all()
+  })
+
+  ipcMain.handle('db:fetchFeed', async (_event, feedId: number) => {
+    const feed = db.prepare('SELECT * FROM feeds WHERE id = ?').get(feedId) as { id: number; url: string; title: string }
+    if (!feed) throw new Error('Feed not found')
+    const parsed = await fetchAndParseFeed(feed.url)
+    db.prepare('UPDATE feeds SET title = ?, description = ?, icon = ?, feed_url = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(
+      parsed.title || feed.title, parsed.description || '', parsed.icon || '', parsed.feed_url || feed.url, feedId
+    )
+    let newArticles = 0
+    const insertArticle = db.prepare(`
+      INSERT OR IGNORE INTO articles (feed_id, guid, title, author, summary, content, content_html, url, image_url, published_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    for (const article of parsed.articles) {
+      const result = insertArticle.run(feedId, article.guid, article.title, article.author, article.summary, article.content, article.content_html, article.url, article.image_url, article.published_at || null)
+      if (result.changes > 0) newArticles++
+    }
+    return { title: parsed.title || feed.title, newArticles }
+  })
+
+  ipcMain.handle('db:refreshAllFeeds', async () => {
+    const feeds = db.prepare('SELECT id, url, title FROM feeds').all() as { id: number; url: string; title: string }[]
+    let total = 0
+    const insertArticle = db.prepare(`
+      INSERT OR IGNORE INTO articles (feed_id, guid, title, author, summary, content, content_html, url, image_url, published_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    for (const feed of feeds) {
+      try {
+        const parsed = await fetchAndParseFeed(feed.url)
+        db.prepare('UPDATE feeds SET title = ?, description = ?, icon = ?, feed_url = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(
+          parsed.title || feed.title, parsed.description || '', parsed.icon || '', parsed.feed_url || feed.url, feed.id
+        )
+        for (const article of parsed.articles) {
+          const result = insertArticle.run(feed.id, article.guid, article.title, article.author, article.summary, article.content, article.content_html, article.url, article.image_url, article.published_at || null)
+          if (result.changes > 0) total++
+        }
+      } catch {
+        // skip failed feeds
+      }
+    }
+    return total
+  })
+
+  ipcMain.handle('db:importOpml', async () => {
+    const result = await dialog.showOpenDialog({
+      title: 'Importar OPML',
+      filters: [{ name: 'OPML', extensions: ['opml', 'xml'] }],
+      properties: ['openFile'],
+    })
+    if (result.canceled || result.filePaths.length === 0) return 0
+
+    const content = fs.readFileSync(result.filePaths[0], 'utf-8')
+    const feeds = parseOpml(content)
+    let count = 0
+    for (const feed of feeds) {
+      try {
+        const stmt = db.prepare('INSERT OR IGNORE INTO feeds (title, url, feed_url, category) VALUES (?, ?, ?, ?)')
+        const insertResult = stmt.run(feed.title, feed.url, feed.feed_url, feed.category)
+        if (insertResult.changes > 0) {
+          const feedId = insertResult.lastInsertRowid as number
+          try {
+            const parsed = await fetchAndParseFeed(feed.url)
+            db.prepare('UPDATE feeds SET title = ?, description = ?, icon = ?, feed_url = ? WHERE id = ?').run(
+              parsed.title || feed.title, parsed.description || '', parsed.icon || '', parsed.feed_url || feed.url, feedId
+            )
+            const insertArticle = db.prepare(`
+              INSERT OR IGNORE INTO articles (feed_id, guid, title, author, summary, content, content_html, url, image_url, published_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `)
+            for (const article of parsed.articles) {
+              insertArticle.run(feedId, article.guid, article.title, article.author, article.summary, article.content, article.content_html, article.url, article.image_url, article.published_at || null)
+            }
+          } catch {}
+          count++
+        }
+      } catch {}
+    }
+    return count
+  })
+
+  ipcMain.handle('db:exportOpml', async () => {
+    const feeds = db.prepare('SELECT title, url, feed_url, category FROM feeds ORDER BY title ASC').all() as { title: string; url: string; feed_url: string | null; category: string | null }[]
+    const opml = generateOpml(feeds)
+
+    const result = await dialog.showSaveDialog({
+      title: 'Exportar OPML',
+      defaultPath: 'openrss-feeds.opml',
+      filters: [{ name: 'OPML', extensions: ['opml'] }],
+    })
+    if (result.canceled || !result.filePath) return false
+
+    fs.writeFileSync(result.filePath, opml, 'utf-8')
+    return true
   })
 }
