@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  html, body, #root {
+    height: 100%;
+    width: 100%;
+  }
+
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #333;
+    border-radius: 3px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #555;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply h-full overflow-y-auto;
+  }
+
+  .btn-icon {
+    @apply p-1.5 rounded-lg hover:bg-white/10 transition-colors duration-150 cursor-pointer;
+  }
+
+  .feed-item {
+    @apply flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition-colors duration-150 text-sm;
+  }
+
+  .feed-item:hover {
+    @apply bg-white/5;
+  }
+
+  .feed-item.active {
+    @apply bg-accent/20 text-accent;
+  }
+
+  .article-item {
+    @apply px-4 py-3 border-b border-white/5 cursor-pointer transition-colors duration-150;
+  }
+
+  .article-item:hover {
+    @apply bg-white/[0.03];
+  }
+
+  .article-item.active {
+    @apply bg-white/[0.06];
+  }
+
+  .article-item.unread {
+    @apply border-l-2 border-l-accent;
+  }
+}
