@@ -1,0 +1,32 @@
+SPDX-FileCopyrightText: 2026 Eugenio Moreta Villar (Yin1us)
+SPDX-License-Identifier: GPL-3.0-or-later
+
+O-RSS
+Copyright (C) 2026 Eugenio Moreta Villar (Yin1us)
+
+O-RSS is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version (GPL-3.0-or-later). See LICENSE for the full license text.
+
+This license applies to the whole repository: source code, documentation and
+the brand assets in brand/.
+
+Attribution requirement (additional term under GPLv3 section 7(b)):
+
+Any copy or modified version that you distribute must:
+
+- Preserve the copyright and attribution notices in this file, LICENSE and the
+  source files, without removing or replacing the original authorship.
+- Make the corresponding source code available under GPL-3.0-or-later.
+- Display the following credit visibly in its README/documentation and in its
+  About dialog or equivalent legal notices:
+
+      Based on O-RSS by Eugenio Moreta Villar (Yin1us).
+
+You may rebrand a modified version (including changing the app name and logo),
+provided you keep this attribution and do not suggest that your version is
+official or endorsed by the original author. The O-RSS name and logo identify
+the original project.
+
+Third-party dependencies remain under their respective licenses.
