@@ -2,6 +2,8 @@ import https from 'https'
 import http from 'http'
 import { URL } from 'url'
 
+const MAX_BODY_SIZE = 10 * 1024 * 1024
+
 export interface ParsedFeed {
   title: string
   description: string
@@ -42,8 +44,17 @@ function fetchUrl(url: string): Promise<string> {
         return
       }
       let data = ''
+      let size = 0
       res.setEncoding('utf8')
-      res.on('data', (chunk: string) => data += chunk)
+      res.on('data', (chunk: string) => {
+        size += chunk.length
+        if (size > MAX_BODY_SIZE) {
+          req.destroy()
+          reject(new Error('Response too large'))
+          return
+        }
+        data += chunk
+      })
       res.on('end', () => resolve(data))
     })
     req.on('error', reject)
@@ -54,7 +65,16 @@ function fetchUrl(url: string): Promise<string> {
 function extractTag(text: string, tag: string, attr?: string): string {
   const regex = new RegExp(`<([a-zA-Z0-9_]+:)?${tag}([^>]*)>([\\s\\S]*?)<\\/([a-zA-Z0-9_]+:)?${tag}>`, 'i')
   const match = text.match(regex)
-  if (!match) return ''
+  if (!match) {
+    const selfClosing = new RegExp(`<([a-zA-Z0-9_]+:)?${tag}([^>]*)\\/\\s*>`, 'i')
+    const scMatch = text.match(selfClosing)
+    if (!scMatch) return ''
+    if (attr) {
+      const attrMatch = scMatch[2].match(new RegExp(`${attr}\\s*=\\s*["']([^"']*)["']`, 'i'))
+      return attrMatch ? attrMatch[1] : ''
+    }
+    return ''
+  }
   if (attr) {
     const attrMatch = match[2].match(new RegExp(`${attr}\\s*=\\s*["']([^"']*)["']`, 'i'))
     return attrMatch ? attrMatch[1] : ''
@@ -100,11 +120,23 @@ function stripHtml(text: string): string {
 }
 
 function extractImageFromItem(item: string): string {
-  const enclosure = item.match(/<enclosure[^>]*url\s*=\s*["']([^"']*)["'][^>]*\/?\s*>/i)
-  if (enclosure) return enclosure[1]
+  const enclosureMatch = item.match(/<enclosure[^>]*\/?\s*>/i)
+  if (enclosureMatch) {
+    const typeMatch = enclosureMatch[0].match(/type\s*=\s*["']([^"']*)["']/i)
+    if (typeMatch && typeMatch[1].startsWith('image/')) {
+      const urlMatch = enclosureMatch[0].match(/url\s*=\s*["']([^"']*)["']/i)
+      if (urlMatch) return urlMatch[1]
+    }
+  }
 
-  const mediaContent = item.match(/<media:content[^>]*url\s*=\s*["']([^"']*)["'][^>]*\/?\s*>/i)
-  if (mediaContent) return mediaContent[1]
+  const mediaContent = item.match(/<media:content[^>]*\/?\s*>/i)
+  if (mediaContent) {
+    const typeMatch = mediaContent[0].match(/type\s*=\s*["']([^"']*)["']/i)
+    if (!typeMatch || typeMatch[1].startsWith('image/')) {
+      const urlMatch = mediaContent[0].match(/url\s*=\s*["']([^"']*)["']/i)
+      if (urlMatch) return urlMatch[1]
+    }
+  }
 
   const mediaThumb = item.match(/<media:thumbnail[^>]*url\s*=\s*["']([^"']*)["'][^>]*\/?\s*>/i)
   if (mediaThumb) return mediaThumb[1]
@@ -118,6 +150,15 @@ function extractImageFromItem(item: string): string {
   return ''
 }
 
+function extractRssImageUrl(ch: string): string {
+  const imageBlock = ch.match(/<image[^>]*>([\s\S]*?)<\/image>/i)
+  if (imageBlock) {
+    const urlMatch = imageBlock[1].match(/<url[^>]*>([\s\S]*?)<\/url>/i)
+    if (urlMatch) return cleanXml(urlMatch[1])
+  }
+  return ''
+}
+
 function parseRSS(xml: string): ParsedFeed | null {
   const channel = xml.match(/<channel[^>]*>([\s\S]*)<\/channel>/i)
   if (!channel) return null
@@ -125,7 +166,7 @@ function parseRSS(xml: string): ParsedFeed | null {
   const ch = channel[1]
   const title = extractTag(ch, 'title')
   const description = extractTag(ch, 'description')
-  const imageUrl = extractTag(ch, 'image', 'url') || extractTag(ch, 'url')
+  const imageUrl = extractRssImageUrl(ch)
   const feedUrl = extractTag(ch, 'link')
 
   const items = extractAllTags(ch, 'item')
@@ -134,12 +175,12 @@ function parseRSS(xml: string): ParsedFeed | null {
     const description_text = extractTag(item, 'description')
 
     return {
-      guid: extractTag(item, 'guid') || extractTag(item, 'link') || '',
-      title: cleanXml(extractTag(item, 'title')),
-      author: cleanXml(extractTag(item, 'author') || extractTag(item, 'dc:creator')),
-      summary: cleanXml(stripHtml(description_text)),
-      content: cleanXml(contentEncoded),
-      content_html: cleanXml(contentEncoded || description_text),
+      guid: extractTag(item, 'guid') || extractTag(item, 'link') || `auto-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      title: extractTag(item, 'title'),
+      author: extractTag(item, 'author') || extractTag(item, 'dc:creator'),
+      summary: stripHtml(description_text),
+      content: contentEncoded,
+      content_html: contentEncoded || description_text,
       url: extractTag(item, 'link'),
       image_url: extractImageFromItem(item),
       published_at: formatDate(extractTag(item, 'pubDate') || extractTag(item, 'dc:date')),
@@ -162,7 +203,8 @@ function parseAtom(xml: string): ParsedFeed | null {
   const linkRegex = /<link[^>]*\/?\s*>/gi
   let linkMatch
   while ((linkMatch = linkRegex.exec(feed)) !== null) {
-    if (linkMatch[0].includes('self')) {
+    const relMatch = linkMatch[0].match(/rel\s*=\s*["']([^"']*)["']/i)
+    if (relMatch && relMatch[1] === 'self') {
       const hrefMatch = linkMatch[0].match(/href\s*=\s*["']([^"']*)["']/i)
       if (hrefMatch) feedUrl = hrefMatch[1]
     }
@@ -181,24 +223,24 @@ function parseAtom(xml: string): ParsedFeed | null {
       }
     }
 
-    const content_html = extractTag(entry, 'content')
+    const contentHtml = extractTag(entry, 'content')
     const summaryText = extractTag(entry, 'summary')
 
     let image_url = ''
-    if (content_html) {
-      const imgMatch = content_html.match(/<img[^>]*src\s*=\s*["']([^"']*)["'][^>]*\/?\s*>/i)
+    if (contentHtml) {
+      const imgMatch = contentHtml.match(/<img[^>]*src\s*=\s*["']([^"']*)["'][^>]*\/?\s*>/i)
       if (imgMatch) image_url = imgMatch[1]
     }
 
     const author = extractAllTags(entry, 'author').map(a => extractTag(a, 'name'))[0] || ''
 
     return {
-      guid: extractTag(entry, 'id') || entryUrl,
-      title: cleanXml(extractTag(entry, 'title')),
-      author: cleanXml(author),
-      summary: cleanXml(stripHtml(summaryText)),
-      content: cleanXml(content_html),
-      content_html: cleanXml(content_html || summaryText),
+      guid: extractTag(entry, 'id') || entryUrl || `auto-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      title: extractTag(entry, 'title'),
+      author,
+      summary: stripHtml(summaryText),
+      content: contentHtml,
+      content_html: contentHtml || summaryText,
       url: entryUrl,
       image_url,
       published_at: formatDate(extractTag(entry, 'published') || extractTag(entry, 'updated')),
@@ -213,19 +255,19 @@ export async function fetchAndParseFeed(url: string): Promise<ParsedFeed> {
 
   if (/<rss[\s>]/i.test(xml) || /<rdf:RDF[\s>]/i.test(xml)) {
     const result = parseRSS(xml)
-    if (result && result.articles.length > 0) return result
+    if (result) return result
   }
 
   if (/<feed[\s>]/i.test(xml)) {
     const result = parseAtom(xml)
-    if (result && result.articles.length > 0) return result
+    if (result) return result
   }
 
   const rssResult = parseRSS(xml)
-  if (rssResult && rssResult.articles.length > 0) return rssResult
+  if (rssResult) return rssResult
 
   const atomResult = parseAtom(xml)
-  if (atomResult && atomResult.articles.length > 0) return atomResult
+  if (atomResult) return atomResult
 
   throw new Error('No se pudo parsear el feed. Verifica que la URL sea un feed RSS/Atom válido.')
 }

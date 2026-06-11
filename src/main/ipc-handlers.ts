@@ -77,8 +77,8 @@ export function registerIpcHandlers(): void {
     return true
   })
 
-  ipcMain.handle('db:getArticles', (_event, feedId: number | null, options?: { limit?: number; offset?: number; unreadOnly?: boolean; favoritesOnly?: boolean }) => {
-    const limit = options?.limit || 50
+  ipcMain.handle('db:getArticles', (_event, feedId: number | null, options?: { limit?: number; offset?: number; unreadOnly?: boolean; favoritesOnly?: boolean; savedOnly?: boolean }) => {
+    const limit = options?.limit || 200
     const offset = options?.offset || 0
     let query = 'SELECT * FROM articles WHERE 1=1'
     const params: (number | string)[] = []
@@ -92,6 +92,9 @@ export function registerIpcHandlers(): void {
     }
     if (options?.favoritesOnly) {
       query += ' AND is_favorite = 1'
+    }
+    if (options?.savedOnly) {
+      query += ' AND is_saved = 1'
     }
 
     query += ' ORDER BY published_at DESC LIMIT ? OFFSET ?'
@@ -131,14 +134,16 @@ export function registerIpcHandlers(): void {
   })
 
   ipcMain.handle('db:toggleFavorite', (_event, id: number) => {
-    const article = db.prepare('SELECT is_favorite FROM articles WHERE id = ?').get(id) as { is_favorite: number }
+    const article = db.prepare('SELECT is_favorite FROM articles WHERE id = ?').get(id) as { is_favorite: number } | undefined
+    if (!article) return false
     const newValue = article.is_favorite ? 0 : 1
     db.prepare('UPDATE articles SET is_favorite = ? WHERE id = ?').run(newValue, id)
     return newValue === 1
   })
 
   ipcMain.handle('db:toggleSaved', (_event, id: number) => {
-    const article = db.prepare('SELECT is_saved FROM articles WHERE id = ?').get(id) as { is_saved: number }
+    const article = db.prepare('SELECT is_saved FROM articles WHERE id = ?').get(id) as { is_saved: number } | undefined
+    if (!article) return false
     const newValue = article.is_saved ? 0 : 1
     db.prepare('UPDATE articles SET is_saved = ? WHERE id = ?').run(newValue, id)
     return newValue === 1
@@ -201,8 +206,8 @@ export function registerIpcHandlers(): void {
           const result = insertArticle.run(feed.id, article.guid, article.title, article.author, article.summary, article.content, article.content_html, article.url, article.image_url, article.published_at || null)
           if (result.changes > 0) total++
         }
-      } catch {
-        // skip failed feeds
+      } catch (err) {
+        console.error(`Error refreshing feed ${feed.id}:`, err)
       }
     }
     return total
@@ -237,10 +242,14 @@ export function registerIpcHandlers(): void {
             for (const article of parsed.articles) {
               insertArticle.run(feedId, article.guid, article.title, article.author, article.summary, article.content, article.content_html, article.url, article.image_url, article.published_at || null)
             }
-          } catch {}
+          } catch (err) {
+            console.error(`Error fetching imported feed ${feed.title}:`, err)
+          }
           count++
         }
-      } catch {}
+      } catch (err) {
+        console.error(`Error adding imported feed ${feed.title}:`, err)
+      }
     }
     return count
   })

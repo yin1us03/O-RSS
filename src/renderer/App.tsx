@@ -47,7 +47,7 @@ declare global {
       getCategories: () => Promise<{ id: number; name: string }[]>
       addCategory: (name: string) => Promise<number>
       deleteCategory: (id: number) => Promise<boolean>
-      getArticles: (feedId: number | null, options?: { limit?: number; offset?: number; unreadOnly?: boolean; favoritesOnly?: boolean }) => Promise<Article[]>
+      getArticles: (feedId: number | null, options?: { limit?: number; offset?: number; unreadOnly?: boolean; favoritesOnly?: boolean; savedOnly?: boolean }) => Promise<Article[]>
       getArticle: (id: number) => Promise<Article>
       addArticle: (article: {
         feed_id: number; guid: string; title: string; author?: string
@@ -84,18 +84,26 @@ export default function App() {
   const [selectedArticle, setSelectedArticle] = useState<Article | null>(null)
 
   const loadFeeds = useCallback(async () => {
-    const data = await window.electronAPI.getFeeds()
-    setFeeds(data)
+    try {
+      const data = await window.electronAPI.getFeeds()
+      setFeeds(data)
+    } catch (err) {
+      console.error('Error loading feeds:', err)
+    }
   }, [])
 
   const loadUnreadCounts = useCallback(async () => {
-    const data = await window.electronAPI.getUnreadCounts()
-    setUnreadCounts(data)
+    try {
+      const data = await window.electronAPI.getUnreadCounts()
+      setUnreadCounts(data)
+    } catch (err) {
+      console.error('Error loading unread counts:', err)
+    }
   }, [])
 
   const loadArticles = useCallback(async () => {
-    if (searchQuery) {
-      const data = await window.electronAPI.searchArticles(searchQuery)
+    if (searchQuery.trim()) {
+      const data = await window.electronAPI.searchArticles(searchQuery.trim())
       setArticles(data)
       return
     }
@@ -108,8 +116,7 @@ export default function App() {
     if (viewFilter === 'favorites') {
       data = await window.electronAPI.getArticles(null, { favoritesOnly: true, limit: 200 })
     } else if (viewFilter === 'saved') {
-      data = await window.electronAPI.getArticles(null, { limit: 200 })
-      data = data.filter(a => a.is_saved)
+      data = await window.electronAPI.getArticles(null, { savedOnly: true, limit: 200 })
     } else if (viewFilter === 'unread' && feedId) {
       data = await window.electronAPI.getArticles(feedId, { unreadOnly: true, limit: 200 })
     } else {
@@ -196,7 +203,7 @@ export default function App() {
           if (selectedArticleId) {
             const article = articles.find(a => a.id === selectedArticleId)
             if (article) {
-              window.electronAPI.markArticleRead(selectedArticleId, !!article.is_read)
+              window.electronAPI.markArticleRead(selectedArticleId, !article.is_read)
               setArticles(prev => prev.map(a => a.id === selectedArticleId ? { ...a, is_read: a.is_read ? 0 : 1 } : a))
               loadUnreadCounts()
             }
@@ -246,6 +253,12 @@ export default function App() {
     setSearchQuery(query)
   }, [])
 
+  const handleMarkAllRead = useCallback(() => {
+    if (selectedFeedId) {
+      window.electronAPI.markAllRead(selectedFeedId).then(() => { loadArticles(); loadUnreadCounts() })
+    }
+  }, [selectedFeedId, loadArticles, loadUnreadCounts])
+
   useEffect(() => {
     document.documentElement.classList.toggle('dark', isDark)
   }, [isDark])
@@ -277,7 +290,7 @@ export default function App() {
       cleanupExport()
       cleanupDarkMode()
     }
-  }, [feeds, loadFeeds, loadUnreadCounts, loadArticles, handleAddFeed])
+  }, [loadFeeds, loadUnreadCounts, loadArticles, handleAddFeed])
 
   return (
     <div className="flex h-screen w-screen bg-[#0f0f1a]">
@@ -298,7 +311,7 @@ export default function App() {
         selectedArticleId={selectedArticleId}
         onSelectArticle={handleSelectArticle}
         onToggleFavorite={handleToggleFavorite}
-        onMarkAllRead={() => selectedFeedId && window.electronAPI.markAllRead(selectedFeedId).then(() => { loadArticles(); loadUnreadCounts() })}
+        onMarkAllRead={handleMarkAllRead}
       />
       <ArticleViewer
         article={selectedArticle}
