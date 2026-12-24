@@ -8,16 +8,21 @@ export default {
   theme: {
     extend: {
       colors: {
-        sidebar: {
-          bg: '#1a1a2e',
-          hover: '#16213e',
-          active: '#0f3460',
-          text: '#e0e0e0',
-        },
         accent: {
-          DEFAULT: '#e94560',
-          hover: '#ff6b6b',
-        }
+          DEFAULT: 'rgb(var(--accent) / <alpha-value>)',
+          hover: 'rgb(var(--accent-hover) / <alpha-value>)',
+        },
+        app: {
+          bg: 'rgb(var(--bg) / <alpha-value>)',
+          sidebar: 'rgb(var(--sidebar) / <alpha-value>)',
+          panel: 'rgb(var(--panel) / <alpha-value>)',
+          surface: 'rgb(var(--surface) / <alpha-value>)',
+          hover: 'rgb(var(--surface-hover) / <alpha-value>)',
+          border: 'rgb(var(--border) / <alpha-value>)',
+          text: 'rgb(var(--text) / <alpha-value>)',
+          muted: 'rgb(var(--text-muted) / <alpha-value>)',
+          subtle: 'rgb(var(--text-subtle) / <alpha-value>)',
+        },
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],

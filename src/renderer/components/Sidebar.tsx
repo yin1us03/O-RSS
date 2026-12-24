@@ -1,190 +1,419 @@
-import { useState } from 'react'
-import type { Feed, UnreadCount } from '../App'
+import { useEffect, useMemo, useState } from 'react'
+import type { Category, Feed, UnreadCount, ViewFilter } from '../../shared/types'
+import {
+  BookmarkIcon,
+  EyeIcon,
+  FolderIcon,
+  FolderPlusIcon,
+  KeyboardIcon,
+  ListIcon,
+  MoonIcon,
+  MoreIcon,
+  PencilIcon,
+  PlusIcon,
+  RefreshIcon,
+  RssIcon,
+  SearchIcon,
+  StarIcon,
+  SunIcon,
+  TrashIcon,
+  XIcon,
+} from './Icons'
 
-interface Props {
+interface SidebarProps {
   feeds: Feed[]
+  categories: Category[]
   unreadCounts: UnreadCount[]
   selectedFeedId: number | null
-  viewFilter: 'all' | 'unread' | 'favorites' | 'saved'
+  viewFilter: ViewFilter
   searchQuery: string
-  onSelectFeed: (id: number | null) => void
-  onSetViewFilter: (filter: 'all' | 'unread' | 'favorites' | 'saved') => void
-  onAddFeed: (url: string) => void
-  onRefresh: () => void
+  isDark: boolean
+  isRefreshing: boolean
+  onSelectNav: (filter: ViewFilter) => void
+  onSelectFeed: (id: number) => void
   onSearch: (query: string) => void
+  onAddFeed: () => void
+  onRefreshAll: () => void
+  onEditFeed: (feed: Feed) => void
+  onDeleteFeed: (feed: Feed) => void
+  onManageCategories: () => void
+  onToggleTheme: () => void
+  onShowShortcuts: () => void
 }
 
-export default function Sidebar({ feeds, unreadCounts, selectedFeedId, viewFilter, searchQuery, onSelectFeed, onSetViewFilter, onAddFeed, onRefresh, onSearch }: Props) {
-  const [isAdding, setIsAdding] = useState(false)
-  const [newFeedUrl, setNewFeedUrl] = useState('')
+const NAV_ITEMS: { filter: ViewFilter; label: string; icon: typeof ListIcon }[] = [
+  { filter: 'all', label: 'Todos los artículos', icon: ListIcon },
+  { filter: 'unread', label: 'No leídos', icon: EyeIcon },
+  { filter: 'favorites', label: 'Favoritos', icon: StarIcon },
+  { filter: 'saved', label: 'Leer más tarde', icon: BookmarkIcon },
+]
 
-  const getUnreadCount = (feedId: number) => {
-    const item = unreadCounts.find(u => u.id === feedId)
-    return item ? item.unread_count : 0
-  }
+export default function Sidebar({
+  feeds,
+  categories,
+  unreadCounts,
+  selectedFeedId,
+  viewFilter,
+  searchQuery,
+  isDark,
+  isRefreshing,
+  onSelectNav,
+  onSelectFeed,
+  onSearch,
+  onAddFeed,
+  onRefreshAll,
+  onEditFeed,
+  onDeleteFeed,
+  onManageCategories,
+  onToggleTheme,
+  onShowShortcuts,
+}: SidebarProps) {
+  const [menuOpenId, setMenuOpenId] = useState<number | null>(null)
+  const searchActive = searchQuery.trim().length > 0
 
-  const handleSubmitFeed = async () => {
-    if (newFeedUrl.trim()) {
-      onAddFeed(newFeedUrl.trim())
-      setNewFeedUrl('')
-      setIsAdding(false)
+  const unreadByFeed = useMemo(() => {
+    const map = new Map<number, number>()
+    for (const item of unreadCounts) map.set(item.id, item.unread_count)
+    return map
+  }, [unreadCounts])
+
+  const totalUnread = useMemo(
+    () => unreadCounts.reduce((sum, item) => sum + item.unread_count, 0),
+    [unreadCounts]
+  )
+
+  const groupedFeeds = useMemo(() => {
+    const groups = categories
+      .map((category) => ({
+        category,
+        feeds: feeds.filter((feed) => feed.category_id === category.id),
+      }))
+      .filter((group) => group.feeds.length > 0)
+    const uncategorized = feeds.filter(
+      (feed) => feed.category_id === null || !categories.some((category) => category.id === feed.category_id)
+    )
+    return { groups, uncategorized }
+  }, [feeds, categories])
+
+  useEffect(() => {
+    if (menuOpenId === null) return
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as Element | null
+      if (target && target.closest(`[data-feed-menu="${menuOpenId}"]`)) return
+      setMenuOpenId(null)
     }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpenId(null)
+    }
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [menuOpenId])
+
+  const handleNavClick = (filter: ViewFilter) => {
+    setMenuOpenId(null)
+    onSelectNav(filter)
   }
-
-  const filteredFeeds = searchQuery
-    ? feeds.filter(f => f.title.toLowerCase().includes(searchQuery.toLowerCase()) || f.url.toLowerCase().includes(searchQuery.toLowerCase()))
-    : feeds
-
-  const categories = [...new Set(filteredFeeds.filter(f => f.category).map(f => f.category as string))].sort()
 
   return (
-    <aside className="w-64 h-full bg-[#1a1a2e] flex flex-col shrink-0 border-r border-white/5">
-      <div className="p-4 border-b border-white/5">
-        <h1 className="text-lg font-bold text-white tracking-tight">OpenRSS</h1>
+    <aside className="w-60 h-full bg-app-sidebar flex flex-col shrink-0 border-r border-app-border">
+      <div className="p-4 pb-3 border-b border-app-border flex items-center gap-2">
+        <span className="w-7 h-7 rounded-lg bg-accent/15 text-accent flex items-center justify-center shrink-0">
+          <RssIcon className="w-4 h-4" />
+        </span>
+        <h1 className="text-base font-bold text-app-text tracking-tight">OpenRSS</h1>
       </div>
 
-      <div className="px-3 py-2">
+      <div className="px-3 py-3 border-b border-app-border">
         <div className="relative">
+          <SearchIcon className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-app-subtle pointer-events-none" />
           <input
             type="text"
             placeholder="Buscar artículos..."
             value={searchQuery}
-            onChange={(e) => onSearch(e.target.value)}
-            className="w-full bg-white/5 text-sm text-gray-200 placeholder-gray-500 rounded-lg px-3 py-2 outline-none focus:ring-1 focus:ring-accent/50"
+            onChange={(event) => onSearch(event.target.value)}
+            className="input-field !pl-8 !pr-8 !py-1.5 text-sm"
+            aria-label="Buscar en todos los artículos"
+            spellCheck={false}
           />
-          <svg className="absolute right-2.5 top-2.5 w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
+          {searchQuery.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onSearch('')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-app-subtle hover:text-app-text transition-colors"
+              aria-label="Limpiar búsqueda"
+              title="Limpiar búsqueda"
+            >
+              <XIcon className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
+        {searchActive && (
+          <p className="text-[11px] text-app-subtle mt-1.5">Buscando en todos los feeds</p>
+        )}
       </div>
 
-      <nav className="px-2 py-1 space-y-1">
-        <button onClick={() => { onSelectFeed(null); onSetViewFilter('all') }}
-          className={`feed-item w-full ${selectedFeedId === null && viewFilter === 'all' ? 'active' : ''}`}>
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-          </svg>
-          <span>Todos los artículos</span>
-        </button>
-
-        <button onClick={() => { onSelectFeed(null); onSetViewFilter('unread' as const) }}
-          className={`feed-item w-full ${viewFilter === 'unread' ? 'active' : ''}`}>
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-          </svg>
-          <span>No leídos</span>
-        </button>
-
-        <button onClick={() => { onSelectFeed(null); onSetViewFilter('favorites' as const) }}
-          className={`feed-item w-full ${viewFilter === 'favorites' ? 'active' : ''}`}>
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-          </svg>
-          <span>Favoritos</span>
-        </button>
-
-        <button onClick={() => { onSelectFeed(null); onSetViewFilter('saved' as const) }}
-          className={`feed-item w-full ${viewFilter === 'saved' ? 'active' : ''}`}>
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-          </svg>
-          <span>Leer más tarde</span>
-        </button>
+      <nav className="px-2 py-2 space-y-0.5">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon
+          const active = !searchActive && selectedFeedId === null && viewFilter === item.filter
+          return (
+            <button
+              key={item.filter}
+              type="button"
+              onClick={() => handleNavClick(item.filter)}
+              className={`feed-item w-full ${active ? 'active' : ''}`}
+            >
+              <Icon className="w-4 h-4 shrink-0" />
+              <span className="flex-1 text-left truncate">{item.label}</span>
+              {item.filter === 'unread' && totalUnread > 0 && (
+                <span className="text-[11px] leading-none bg-accent/20 text-accent px-1.5 py-1 rounded-full font-medium shrink-0">
+                  {totalUnread > 999 ? '999+' : totalUnread}
+                </span>
+              )}
+            </button>
+          )
+        })}
       </nav>
 
-      <div className="px-3 py-2 mt-1 flex items-center justify-between border-t border-white/5">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500">Feeds</h2>
-        <div className="flex items-center gap-1">
+      <div className="px-3 py-2 mt-1 flex items-center justify-between border-t border-app-border">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-app-subtle">Feeds</h2>
+        <div className="flex items-center gap-0.5">
           <button
-            onClick={onRefresh}
-            className="btn-icon"
-            title="Actualizar feeds"
+            type="button"
+            onClick={onManageCategories}
+            className="btn-icon text-app-muted hover:text-app-text"
+            title="Gestionar categorías"
+            aria-label="Gestionar categorías"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
+            <FolderPlusIcon className="w-4 h-4" />
           </button>
           <button
-            onClick={() => setIsAdding(!isAdding)}
-            className="btn-icon"
-            title="Añadir feed"
+            type="button"
+            onClick={onRefreshAll}
+            disabled={isRefreshing || feeds.length === 0}
+            className="btn-icon text-app-muted hover:text-app-text"
+            title="Actualizar todos los feeds"
+            aria-label="Actualizar todos los feeds"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
+            <RefreshIcon className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+          </button>
+          <button
+            type="button"
+            onClick={onAddFeed}
+            className="btn-icon text-app-muted hover:text-app-text"
+            title="Añadir feed (Ctrl+N)"
+            aria-label="Añadir feed"
+          >
+            <PlusIcon className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {isAdding && (
-        <div className="px-3 py-2 border-b border-white/5">
-          <div className="flex gap-2">
-            <input
-              type="text"
-              placeholder="URL del feed RSS..."
-              value={newFeedUrl}
-              onChange={(e) => setNewFeedUrl(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSubmitFeed()}
-              className="flex-1 bg-white/5 text-sm text-gray-200 placeholder-gray-500 rounded-lg px-3 py-1.5 outline-none focus:ring-1 focus:ring-accent/50"
-              autoFocus
-            />
-            <button onClick={handleSubmitFeed} className="bg-accent text-white px-3 py-1.5 rounded-lg text-sm hover:bg-accent-hover transition-colors">
-              +
+      <div className="flex-1 overflow-y-auto px-2 py-1">
+        {feeds.length === 0 ? (
+          <div className="px-3 py-8 text-center">
+            <RssIcon className="w-8 h-8 mx-auto text-app-subtle opacity-50 mb-2" />
+            <p className="text-sm text-app-muted">No tienes feeds todavía</p>
+            <button
+              type="button"
+              onClick={onAddFeed}
+              className="mt-3 text-xs font-medium text-accent hover:text-accent-hover transition-colors"
+            >
+              Añadir tu primer feed
             </button>
           </div>
-        </div>
-      )}
-
-      <div className="flex-1 overflow-y-auto px-2 py-1 space-y-0.5">
-        {categories.map(cat => (
-          <div key={cat}>
-            <div className="text-xs font-medium text-gray-500 uppercase tracking-wider px-3 py-1.5 mt-2">{cat}</div>
-            {filteredFeeds.filter(f => f.category === cat).map(feed => (
-              <FeedItem
-                key={feed.id}
-                feed={feed}
-                unreadCount={getUnreadCount(feed.id)}
-                isActive={selectedFeedId === feed.id}
-                onClick={() => onSelectFeed(feed.id)}
-              />
+        ) : (
+          <>
+            {groupedFeeds.groups.map((group) => (
+              <div key={group.category.id}>
+                <div className="flex items-center gap-1.5 px-3 py-1.5 mt-2 text-[11px] font-semibold text-app-subtle uppercase tracking-wider">
+                  <FolderIcon className="w-3 h-3 shrink-0" />
+                  <span className="truncate">{group.category.name}</span>
+                </div>
+                {group.feeds.map((feed) => (
+                  <FeedRow
+                    key={feed.id}
+                    feed={feed}
+                    unreadCount={unreadByFeed.get(feed.id) ?? 0}
+                    isActive={!searchActive && selectedFeedId === feed.id}
+                    menuOpen={menuOpenId === feed.id}
+                    onSelect={() => {
+                      setMenuOpenId(null)
+                      onSelectFeed(feed.id)
+                    }}
+                    onToggleMenu={(open) => setMenuOpenId(open ? feed.id : null)}
+                    onEdit={() => onEditFeed(feed)}
+                    onDelete={() => onDeleteFeed(feed)}
+                  />
+                ))}
+              </div>
             ))}
-          </div>
-        ))}
-        {filteredFeeds.filter(f => !f.category).map(feed => (
-          <FeedItem
-            key={feed.id}
-            feed={feed}
-            unreadCount={getUnreadCount(feed.id)}
-            isActive={selectedFeedId === feed.id}
-            onClick={() => onSelectFeed(feed.id)}
-          />
-        ))}
+
+            {groupedFeeds.uncategorized.length > 0 && (
+              <div>
+                {groupedFeeds.groups.length > 0 && (
+                  <div className="px-3 py-1.5 mt-2 text-[11px] font-semibold text-app-subtle uppercase tracking-wider">
+                    Sin categoría
+                  </div>
+                )}
+                {groupedFeeds.uncategorized.map((feed) => (
+                  <FeedRow
+                    key={feed.id}
+                    feed={feed}
+                    unreadCount={unreadByFeed.get(feed.id) ?? 0}
+                    isActive={!searchActive && selectedFeedId === feed.id}
+                    menuOpen={menuOpenId === feed.id}
+                    onSelect={() => {
+                      setMenuOpenId(null)
+                      onSelectFeed(feed.id)
+                    }}
+                    onToggleMenu={(open) => setMenuOpenId(open ? feed.id : null)}
+                    onEdit={() => onEditFeed(feed)}
+                    onDelete={() => onDeleteFeed(feed)}
+                  />
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="px-2 py-2 border-t border-app-border flex items-center gap-1">
+        <button
+          type="button"
+          onClick={onShowShortcuts}
+          className="btn-icon text-app-muted hover:text-app-text"
+          title="Atajos de teclado (?)"
+          aria-label="Atajos de teclado"
+        >
+          <KeyboardIcon className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          className="btn-icon text-app-muted hover:text-app-text"
+          title={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+          aria-label={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+        >
+          {isDark ? <SunIcon className="w-4 h-4" /> : <MoonIcon className="w-4 h-4" />}
+        </button>
+        <span className="ml-auto text-[11px] text-app-subtle pr-1">OpenRSS</span>
       </div>
     </aside>
   )
 }
 
-function FeedItem({ feed, unreadCount, isActive, onClick }: {
+interface FeedRowProps {
   feed: Feed
   unreadCount: number
   isActive: boolean
-  onClick: () => void
-}) {
+  menuOpen: boolean
+  onSelect: () => void
+  onToggleMenu: (open: boolean) => void
+  onEdit: () => void
+  onDelete: () => void
+}
+
+function FeedRow({
+  feed,
+  unreadCount,
+  isActive,
+  menuOpen,
+  onSelect,
+  onToggleMenu,
+  onEdit,
+  onDelete,
+}: FeedRowProps) {
+  const label = feed.title || feed.url
   return (
-    <button onClick={onClick} className={`feed-item w-full group ${isActive ? 'active' : ''}`}>
-      <div className="w-5 h-5 rounded bg-white/10 flex items-center justify-center text-xs shrink-0 overflow-hidden">
-        {feed.icon ? (
-          <img src={feed.icon} alt="" className="w-full h-full object-cover" />
-        ) : (
-          <svg className="w-3 h-3 text-gray-400" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M6.18 15.64a2.18 2.18 0 010 4.36 2.18 2.18 0 010-4.36M4 4.44A15.56 15.56 0 0119.56 20h-2.83A12.73 12.73 0 004 7.27V4.44m0 5.66a9.9 9.9 0 019.9 9.9h-2.83A7.07 7.07 0 004 12.93v-2.83z" />
-          </svg>
+    <div className="relative group" data-feed-menu={feed.id}>
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={onSelect}
+        onContextMenu={(event) => {
+          event.preventDefault()
+          onToggleMenu(true)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            onSelect()
+          }
+        }}
+        className={`feed-item w-full !pr-8 ${isActive ? 'active' : ''}`}
+        title={label}
+      >
+        <div className="w-5 h-5 rounded bg-app-hover flex items-center justify-center text-xs shrink-0 overflow-hidden">
+          {feed.icon ? (
+            <img
+              src={feed.icon}
+              alt=""
+              className="w-full h-full object-cover"
+              onError={(event) => event.currentTarget.classList.add('hidden')}
+            />
+          ) : (
+            <RssIcon className="w-3 h-3 text-app-subtle" />
+          )}
+        </div>
+        <span className="truncate flex-1 text-left">{label}</span>
+        {unreadCount > 0 && (
+          <span className="text-[11px] leading-none bg-accent/20 text-accent px-1.5 py-1 rounded-full font-medium shrink-0">
+            {unreadCount > 99 ? '99+' : unreadCount}
+          </span>
         )}
       </div>
-      <span className="truncate flex-1 text-left">{feed.title || feed.url}</span>
-      {unreadCount > 0 && (
-        <span className="text-xs bg-accent/20 text-accent px-1.5 py-0.5 rounded-full font-medium">{unreadCount > 99 ? '99+' : unreadCount}</span>
+
+      <button
+        type="button"
+        onClick={(event) => {
+          event.stopPropagation()
+          onToggleMenu(!menuOpen)
+        }}
+        className={`absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded-md text-app-muted hover:text-app-text hover:bg-app-border transition-opacity ${
+          menuOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
+        }`}
+        aria-label={`Opciones de ${label}`}
+        title="Opciones del feed"
+      >
+        <MoreIcon className="w-4 h-4" />
+      </button>
+
+      {menuOpen && (
+        <div
+          role="menu"
+          className="absolute right-1 top-[calc(100%-2px)] z-30 w-48 rounded-lg border border-app-border bg-app-panel shadow-xl py-1"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              onToggleMenu(false)
+              onEdit()
+            }}
+            className="w-full flex items-center gap-2 px-3 py-2 text-left text-sm text-app-text hover:bg-app-hover transition-colors"
+          >
+            <PencilIcon className="w-4 h-4 text-app-muted" />
+            Renombrar / categoría
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              onToggleMenu(false)
+              onDelete()
+            }}
+            className="w-full flex items-center gap-2 px-3 py-2 text-left text-sm text-red-500 hover:bg-red-500/10 transition-colors"
+          >
+            <TrashIcon className="w-4 h-4" />
+            Eliminar feed
+          </button>
+        </div>
       )}
-    </button>
+    </div>
   )
 }

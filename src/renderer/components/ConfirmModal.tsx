@@ -1,0 +1,50 @@
+import Modal from './Modal'
+
+interface ConfirmModalProps {
+  title: string
+  message: string
+  confirmLabel?: string
+  cancelLabel?: string
+  danger?: boolean
+  onConfirm: () => void
+  onCancel: () => void
+}
+
+export default function ConfirmModal({
+  title,
+  message,
+  confirmLabel = 'Confirmar',
+  cancelLabel = 'Cancelar',
+  danger = false,
+  onConfirm,
+  onCancel,
+}: ConfirmModalProps) {
+  return (
+    <Modal
+      title={title}
+      onClose={onCancel}
+      zClass="z-[70]"
+      maxWidthClass="max-w-md"
+      footer={
+        <>
+          <button type="button" onClick={onCancel} className="btn-secondary">
+            {cancelLabel}
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className={
+              danger
+                ? 'px-3.5 py-2 rounded-lg text-sm font-medium text-white bg-red-600 hover:bg-red-500 transition-colors'
+                : 'btn-primary'
+            }
+          >
+            {confirmLabel}
+          </button>
+        </>
+      }
+    >
+      <p className="text-sm text-app-muted leading-relaxed whitespace-pre-line">{message}</p>
+    </Modal>
+  )
+}

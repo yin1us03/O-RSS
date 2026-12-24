@@ -1,271 +1,210 @@
-import { ipcMain, dialog } from 'electron'
-import { getDatabase } from './database'
-import { fetchAndParseFeed, generateOpml, parseOpml } from './feed-fetcher'
+import { BrowserWindow, dialog, ipcMain, Menu, nativeTheme } from 'electron'
+import type { IpcMainInvokeEvent } from 'electron'
 import fs from 'fs'
+import type {
+  AddFeedInput,
+  AppSettings,
+  ArticleQuery,
+  IpcResult,
+  MarkAllReadInput,
+  SearchOptions,
+  UpdateFeedPatch,
+} from '../shared/types'
+import { getDatabase } from './database'
+import { OpenRssError, errorMessage, toAppError } from './errors'
+import * as repo from './repository'
+import * as services from './services'
+
+const VIEW_FILTERS = new Set(['all', 'unread', 'favorites', 'saved'])
+
+function register<T>(channel: string, fn: (event: IpcMainInvokeEvent, ...args: any[]) => T | Promise<T>): void {
+  ipcMain.handle(channel, async (event, ...args): Promise<IpcResult<T>> => {
+    try {
+      const data = await fn(event, ...args)
+      return { ok: true, data }
+    } catch (err) {
+      const appError = toAppError(err)
+      if (appError.code === 'UNKNOWN' || appError.code === 'DB_ERROR') {
+        console.error(`[ipc:${channel}]`, err)
+      }
+      return { ok: false, error: appError }
+    }
+  })
+}
+
+function requireId(value: unknown, label: string): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
+    throw new OpenRssError('INVALID_INPUT', `${label} no es válido.`)
+  }
+  return value
+}
 
 export function registerIpcHandlers(): void {
-  const db = getDatabase()
+  // -------------------------------------------------------------------------
+  // Feeds
+  // -------------------------------------------------------------------------
+  register('db:getFeeds', () => repo.listFeeds(getDatabase()))
 
-  ipcMain.handle('db:getFeeds', () => {
-    return db.prepare('SELECT * FROM feeds ORDER BY title ASC').all()
-  })
-
-  ipcMain.handle('db:getFeed', (_event, id: number) => {
-    return db.prepare('SELECT * FROM feeds WHERE id = ?').get(id)
-  })
-
-  ipcMain.handle('db:addFeed', async (_event, feed: { title: string; url: string; feed_url?: string; description?: string; icon?: string; category?: string }) => {
-    const stmt = db.prepare(`
-      INSERT INTO feeds (title, url, feed_url, description, icon, category)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `)
-    const result = stmt.run(feed.title, feed.url, feed.feed_url || null, feed.description || null, feed.icon || null, feed.category || null)
-    const feedId = result.lastInsertRowid as number
-
-    try {
-      const parsed = await fetchAndParseFeed(feed.url)
-      db.prepare('UPDATE feeds SET title = ?, description = ?, icon = ?, feed_url = ? WHERE id = ?').run(
-        parsed.title || feed.title, parsed.description || '', parsed.icon || '', parsed.feed_url || feed.url, feedId
-      )
-      const insertArticle = db.prepare(`
-        INSERT OR IGNORE INTO articles (feed_id, guid, title, author, summary, content, content_html, url, image_url, published_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `)
-      for (const article of parsed.articles) {
-        insertArticle.run(feedId, article.guid, article.title, article.author, article.summary, article.content, article.content_html, article.url, article.image_url, article.published_at || null)
+  register('db:updateFeed', (_event, id: unknown, patch: UpdateFeedPatch) => {
+    const feedId = requireId(id, 'El id del feed')
+    if (!patch || typeof patch !== 'object') throw new OpenRssError('INVALID_INPUT', 'Datos de actualización no válidos.')
+    const safePatch: UpdateFeedPatch = {}
+    if (patch.title !== undefined) {
+      if (typeof patch.title !== 'string') throw new OpenRssError('INVALID_INPUT', 'El título no es válido.')
+      safePatch.title = patch.title
+    }
+    if (patch.category_id !== undefined) {
+      if (patch.category_id !== null && (typeof patch.category_id !== 'number' || !Number.isInteger(patch.category_id))) {
+        throw new OpenRssError('INVALID_INPUT', 'La categoría no es válida.')
       }
-    } catch (err) {
-      console.error('Error fetching feed after add:', err)
+      safePatch.category_id = patch.category_id
     }
-
-    return feedId
+    return repo.updateFeedRecord(getDatabase(), feedId, safePatch)
   })
 
-  ipcMain.handle('db:deleteFeed', (_event, id: number) => {
-    db.prepare('DELETE FROM feeds WHERE id = ?').run(id)
-    return true
+  register('db:deleteFeed', (_event, id: unknown) => {
+    repo.deleteFeedRecord(getDatabase(), requireId(id, 'El id del feed'))
+    return { deleted: true }
   })
 
-  ipcMain.handle('db:updateFeed', (_event, id: number, feed: { title?: string; category?: string }) => {
-    const updates: string[] = []
-    const params: (string | number)[] = []
+  register('feeds:discover', (_event, inputUrl: unknown) => {
+    if (typeof inputUrl !== 'string') throw new OpenRssError('INVALID_URL', 'Introduce una URL de feed.')
+    return services.discoverFeedService(inputUrl)
+  })
 
-    if (feed.title !== undefined) { updates.push('title = ?'); params.push(feed.title) }
-    if (feed.category !== undefined) { updates.push('category = ?'); params.push(feed.category) }
-
-    if (updates.length > 0) {
-      updates.push("updated_at = CURRENT_TIMESTAMP")
-      params.push(id)
-      db.prepare(`UPDATE feeds SET ${updates.join(', ')} WHERE id = ?`).run(...params)
+  register('feeds:add', (_event, input: AddFeedInput) => {
+    if (!input || typeof input !== 'object' || typeof input.url !== 'string') {
+      throw new OpenRssError('INVALID_URL', 'Introduce una URL de feed.')
     }
-    return true
+    const categoryId = typeof input.category_id === 'number' ? input.category_id : null
+    return services.addFeedService(getDatabase(), input.url, { categoryId })
   })
 
-  ipcMain.handle('db:getCategories', () => {
-    return db.prepare('SELECT * FROM categories ORDER BY name ASC').all()
+  register('feeds:fetch', (_event, id: unknown) => services.fetchFeedService(getDatabase(), requireId(id, 'El id del feed')))
+
+  register('feeds:refreshAll', () => services.refreshAllFeedsService(getDatabase(), { trigger: 'manual' }))
+
+  // -------------------------------------------------------------------------
+  // Categories
+  // -------------------------------------------------------------------------
+  register('categories:get', () => repo.listCategories(getDatabase()))
+
+  register('categories:add', (_event, name: unknown) => {
+    if (typeof name !== 'string') throw new OpenRssError('INVALID_INPUT', 'El nombre de la categoría no es válido.')
+    return repo.addCategory(getDatabase(), name)
   })
 
-  ipcMain.handle('db:addCategory', (_event, name: string) => {
-    const stmt = db.prepare('INSERT INTO categories (name) VALUES (?)')
-    const result = stmt.run(name)
-    return result.lastInsertRowid
+  register('categories:rename', (_event, id: unknown, name: unknown) => {
+    if (typeof name !== 'string') throw new OpenRssError('INVALID_INPUT', 'El nombre de la categoría no es válido.')
+    return repo.renameCategory(getDatabase(), requireId(id, 'El id de la categoría'), name)
   })
 
-  ipcMain.handle('db:deleteCategory', (_event, id: number) => {
-    db.prepare('UPDATE feeds SET category = NULL WHERE category = (SELECT name FROM categories WHERE id = ?)').run(id)
-    db.prepare('DELETE FROM categories WHERE id = ?').run(id)
-    return true
+  register('categories:delete', (_event, id: unknown) => {
+    repo.deleteCategoryRecord(getDatabase(), requireId(id, 'El id de la categoría'))
+    return { deleted: true }
   })
 
-  ipcMain.handle('db:getArticles', (_event, feedId: number | null, options?: { limit?: number; offset?: number; unreadOnly?: boolean; favoritesOnly?: boolean; savedOnly?: boolean }) => {
-    const limit = options?.limit || 200
-    const offset = options?.offset || 0
-    let query = 'SELECT * FROM articles WHERE 1=1'
-    const params: (number | string)[] = []
+  // -------------------------------------------------------------------------
+  // Articles
+  // -------------------------------------------------------------------------
+  register('articles:get', (_event, feedId: unknown, options?: ArticleQuery) => {
+    const safeFeedId = typeof feedId === 'number' && Number.isInteger(feedId) ? feedId : null
+    const safeOptions: ArticleQuery = options && typeof options === 'object' ? options : {}
+    return repo.listArticles(getDatabase(), safeFeedId, safeOptions)
+  })
 
-    if (feedId) {
-      query += ' AND feed_id = ?'
-      params.push(feedId)
+  register('articles:getOne', (_event, id: unknown) => {
+    const article = repo.getArticleById(getDatabase(), requireId(id, 'El id del artículo'))
+    if (!article) throw new OpenRssError('NOT_FOUND', 'El artículo no existe.')
+    return article
+  })
+
+  register('articles:markRead', (_event, id: unknown, isRead: unknown) => {
+    return { is_read: repo.markArticleRead(getDatabase(), requireId(id, 'El id del artículo'), Boolean(isRead)) }
+  })
+
+  register('articles:markAllRead', (_event, input: MarkAllReadInput) => {
+    if (!input || typeof input !== 'object' || !VIEW_FILTERS.has(input.filter)) {
+      throw new OpenRssError('INVALID_INPUT', 'Filtro no válido.')
     }
-    if (options?.unreadOnly) {
-      query += ' AND is_read = 0'
-    }
-    if (options?.favoritesOnly) {
-      query += ' AND is_favorite = 1'
-    }
-    if (options?.savedOnly) {
-      query += ' AND is_saved = 1'
-    }
-
-    query += ' ORDER BY published_at DESC LIMIT ? OFFSET ?'
-    params.push(limit, offset)
-    return db.prepare(query).all(...params)
+    const feedId = input.feedId === null || input.feedId === undefined ? null : requireId(input.feedId, 'El id del feed')
+    return { updated: repo.markAllRead(getDatabase(), { feedId, filter: input.filter }) }
   })
 
-  ipcMain.handle('db:getArticle', (_event, id: number) => {
-    return db.prepare('SELECT * FROM articles WHERE id = ?').get(id)
+  register('articles:toggleFavorite', (_event, id: unknown) => {
+    return { is_favorite: repo.toggleFavorite(getDatabase(), requireId(id, 'El id del artículo')) }
   })
 
-  ipcMain.handle('db:addArticle', (_event, article: {
-    feed_id: number; guid: string; title: string; author?: string;
-    summary?: string; content?: string; content_html?: string;
-    url?: string; image_url?: string; published_at?: string
-  }) => {
-    const stmt = db.prepare(`
-      INSERT OR IGNORE INTO articles (feed_id, guid, title, author, summary, content, content_html, url, image_url, published_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `)
-    const result = stmt.run(
-      article.feed_id, article.guid, article.title, article.author || null,
-      article.summary || null, article.content || null, article.content_html || null,
-      article.url || null, article.image_url || null, article.published_at || null
-    )
-    return result.lastInsertRowid
+  register('articles:toggleSaved', (_event, id: unknown) => {
+    return { is_saved: repo.toggleSaved(getDatabase(), requireId(id, 'El id del artículo')) }
   })
 
-  ipcMain.handle('db:markArticleRead', (_event, id: number, isRead: boolean) => {
-    db.prepare('UPDATE articles SET is_read = ? WHERE id = ?').run(isRead ? 1 : 0, id)
-    return true
+  register('articles:search', (_event, query: unknown, options?: SearchOptions) => {
+    if (typeof query !== 'string') return []
+    return repo.searchArticles(getDatabase(), query, options && typeof options === 'object' ? options : {})
   })
 
-  ipcMain.handle('db:markAllRead', (_event, feedId: number) => {
-    db.prepare('UPDATE articles SET is_read = 1 WHERE feed_id = ?').run(feedId)
-    return true
-  })
+  register('articles:unreadCounts', () => repo.getUnreadCounts(getDatabase()))
 
-  ipcMain.handle('db:toggleFavorite', (_event, id: number) => {
-    const article = db.prepare('SELECT is_favorite FROM articles WHERE id = ?').get(id) as { is_favorite: number } | undefined
-    if (!article) return false
-    const newValue = article.is_favorite ? 0 : 1
-    db.prepare('UPDATE articles SET is_favorite = ? WHERE id = ?').run(newValue, id)
-    return newValue === 1
-  })
-
-  ipcMain.handle('db:toggleSaved', (_event, id: number) => {
-    const article = db.prepare('SELECT is_saved FROM articles WHERE id = ?').get(id) as { is_saved: number } | undefined
-    if (!article) return false
-    const newValue = article.is_saved ? 0 : 1
-    db.prepare('UPDATE articles SET is_saved = ? WHERE id = ?').run(newValue, id)
-    return newValue === 1
-  })
-
-  ipcMain.handle('db:searchArticles', (_event, query: string) => {
-    const searchTerm = `%${query}%`
-    return db.prepare(`
-      SELECT a.*, f.title as feed_title
-      FROM articles a
-      JOIN feeds f ON a.feed_id = f.id
-      WHERE a.title LIKE ? OR a.summary LIKE ? OR a.content LIKE ?
-      ORDER BY a.published_at DESC
-      LIMIT 100
-    `).all(searchTerm, searchTerm, searchTerm)
-  })
-
-  ipcMain.handle('db:getUnreadCounts', () => {
-    return db.prepare(`
-      SELECT f.id, f.title, COUNT(a.id) as unread_count
-      FROM feeds f
-      LEFT JOIN articles a ON a.feed_id = f.id AND a.is_read = 0
-      GROUP BY f.id
-    `).all()
-  })
-
-  ipcMain.handle('db:fetchFeed', async (_event, feedId: number) => {
-    const feed = db.prepare('SELECT * FROM feeds WHERE id = ?').get(feedId) as { id: number; url: string; title: string }
-    if (!feed) throw new Error('Feed not found')
-    const parsed = await fetchAndParseFeed(feed.url)
-    db.prepare('UPDATE feeds SET title = ?, description = ?, icon = ?, feed_url = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(
-      parsed.title || feed.title, parsed.description || '', parsed.icon || '', parsed.feed_url || feed.url, feedId
-    )
-    let newArticles = 0
-    const insertArticle = db.prepare(`
-      INSERT OR IGNORE INTO articles (feed_id, guid, title, author, summary, content, content_html, url, image_url, published_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `)
-    for (const article of parsed.articles) {
-      const result = insertArticle.run(feedId, article.guid, article.title, article.author, article.summary, article.content, article.content_html, article.url, article.image_url, article.published_at || null)
-      if (result.changes > 0) newArticles++
-    }
-    return { title: parsed.title || feed.title, newArticles }
-  })
-
-  ipcMain.handle('db:refreshAllFeeds', async () => {
-    const feeds = db.prepare('SELECT id, url, title FROM feeds').all() as { id: number; url: string; title: string }[]
-    let total = 0
-    const insertArticle = db.prepare(`
-      INSERT OR IGNORE INTO articles (feed_id, guid, title, author, summary, content, content_html, url, image_url, published_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `)
-    for (const feed of feeds) {
-      try {
-        const parsed = await fetchAndParseFeed(feed.url)
-        db.prepare('UPDATE feeds SET title = ?, description = ?, icon = ?, feed_url = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(
-          parsed.title || feed.title, parsed.description || '', parsed.icon || '', parsed.feed_url || feed.url, feed.id
-        )
-        for (const article of parsed.articles) {
-          const result = insertArticle.run(feed.id, article.guid, article.title, article.author, article.summary, article.content, article.content_html, article.url, article.image_url, article.published_at || null)
-          if (result.changes > 0) total++
-        }
-      } catch (err) {
-        console.error(`Error refreshing feed ${feed.id}:`, err)
-      }
-    }
-    return total
-  })
-
-  ipcMain.handle('db:importOpml', async () => {
-    const result = await dialog.showOpenDialog({
+  // -------------------------------------------------------------------------
+  // OPML
+  // -------------------------------------------------------------------------
+  register('opml:import', async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    const options: Electron.OpenDialogOptions = {
       title: 'Importar OPML',
       filters: [{ name: 'OPML', extensions: ['opml', 'xml'] }],
       properties: ['openFile'],
-    })
-    if (result.canceled || result.filePaths.length === 0) return 0
-
-    const content = fs.readFileSync(result.filePaths[0], 'utf-8')
-    const feeds = parseOpml(content)
-    let count = 0
-    for (const feed of feeds) {
-      try {
-        const stmt = db.prepare('INSERT OR IGNORE INTO feeds (title, url, feed_url, category) VALUES (?, ?, ?, ?)')
-        const insertResult = stmt.run(feed.title, feed.url, feed.feed_url, feed.category)
-        if (insertResult.changes > 0) {
-          const feedId = insertResult.lastInsertRowid as number
-          try {
-            const parsed = await fetchAndParseFeed(feed.url)
-            db.prepare('UPDATE feeds SET title = ?, description = ?, icon = ?, feed_url = ? WHERE id = ?').run(
-              parsed.title || feed.title, parsed.description || '', parsed.icon || '', parsed.feed_url || feed.url, feedId
-            )
-            const insertArticle = db.prepare(`
-              INSERT OR IGNORE INTO articles (feed_id, guid, title, author, summary, content, content_html, url, image_url, published_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            `)
-            for (const article of parsed.articles) {
-              insertArticle.run(feedId, article.guid, article.title, article.author, article.summary, article.content, article.content_html, article.url, article.image_url, article.published_at || null)
-            }
-          } catch (err) {
-            console.error(`Error fetching imported feed ${feed.title}:`, err)
-          }
-          count++
-        }
-      } catch (err) {
-        console.error(`Error adding imported feed ${feed.title}:`, err)
-      }
     }
-    return count
+    const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+    if (result.canceled || result.filePaths.length === 0) {
+      return { cancelled: true, imported: 0, duplicates: 0, failed: [] }
+    }
+    let content: string
+    try {
+      content = fs.readFileSync(result.filePaths[0], 'utf-8')
+    } catch (err) {
+      throw new OpenRssError('UNKNOWN', `No se pudo leer el archivo OPML: ${errorMessage(err)}`)
+    }
+    const outcome = await services.importOpmlContent(getDatabase(), content)
+    return { cancelled: false, ...outcome }
   })
 
-  ipcMain.handle('db:exportOpml', async () => {
-    const feeds = db.prepare('SELECT title, url, feed_url, category FROM feeds ORDER BY title ASC').all() as { title: string; url: string; feed_url: string | null; category: string | null }[]
-    const opml = generateOpml(feeds)
-
-    const result = await dialog.showSaveDialog({
+  register('opml:export', async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    const options: Electron.SaveDialogOptions = {
       title: 'Exportar OPML',
       defaultPath: 'openrss-feeds.opml',
       filters: [{ name: 'OPML', extensions: ['opml'] }],
-    })
-    if (result.canceled || !result.filePath) return false
+    }
+    const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+    if (result.canceled || !result.filePath) {
+      return { cancelled: true, exported: 0 }
+    }
+    const content = services.exportOpmlContent(getDatabase())
+    try {
+      fs.writeFileSync(result.filePath, content, 'utf-8')
+    } catch (err) {
+      throw new OpenRssError('UNKNOWN', `No se pudo guardar el archivo OPML: ${errorMessage(err)}`)
+    }
+    return { cancelled: false, exported: repo.listFeeds(getDatabase()).length }
+  })
 
-    fs.writeFileSync(result.filePath, opml, 'utf-8')
-    return true
+  // -------------------------------------------------------------------------
+  // Settings
+  // -------------------------------------------------------------------------
+  register('settings:get', () => repo.getSettings(getDatabase()))
+
+  register('settings:update', (_event, patch: Partial<AppSettings>) => {
+    const safePatch: Partial<AppSettings> = {}
+    if (patch && typeof patch === 'object') {
+      if (patch.theme !== undefined) safePatch.theme = patch.theme
+      if (patch.fontSize !== undefined) safePatch.fontSize = patch.fontSize
+    }
+    const settings = repo.updateSettings(getDatabase(), safePatch)
+    nativeTheme.themeSource = settings.theme
+    const menuItem = Menu.getApplicationMenu()?.getMenuItemById('toggle-dark-mode')
+    if (menuItem) menuItem.checked = settings.theme === 'dark'
+    return settings
   })
 }

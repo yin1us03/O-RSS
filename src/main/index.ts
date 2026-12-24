@@ -1,51 +1,102 @@
-import { app, BrowserWindow, nativeTheme, Menu, dialog } from 'electron'
+import { app, BrowserWindow, Menu, dialog, nativeTheme, shell } from 'electron'
+import fs from 'fs'
 import path from 'path'
-import { initDatabase, closeDatabase } from './database'
+import { fileURLToPath } from 'url'
+import { initDatabase, closeDatabase, isDatabaseOpen, getDatabase } from './database'
 import { registerIpcHandlers } from './ipc-handlers'
+import { getSettings, updateSettings } from './repository'
+import { refreshAllFeedsService } from './services'
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const isDev = !app.isPackaged
+const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173'
+const AUTO_REFRESH_MINUTES = 30
+const DARK_BG = '#0f0f1a'
+const LIGHT_BG = '#f5f6fa'
 
-function createWindow(): void {
-  const win = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 900,
-    minHeight: 600,
-    title: 'OpenRSS',
-    icon: path.join(__dirname, '../../resources/icon.png'),
-    webPreferences: {
-      preload: path.join(__dirname, '../preload/index.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: false,
-    },
-    show: false,
-    backgroundColor: '#0f0f1a',
-  })
+let mainWindow: BrowserWindow | null = null
+let refreshTimer: NodeJS.Timeout | null = null
+let autoRefreshRunning = false
+let startupRefreshScheduled = false
 
-  win.once('ready-to-show', () => {
-    win.show()
-  })
+function getDbPath(): string {
+  return path.join(app.getPath('userData'), 'openrss.db')
+}
 
-  const menuTemplate = [
+function windowBackground(isDark: boolean): string {
+  return isDark ? DARK_BG : LIGHT_BG
+}
+
+function openExternalUrl(rawUrl: string): void {
+  try {
+    const parsed = new URL(rawUrl)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return
+    void shell.openExternal(parsed.href).catch((err) => {
+      console.error('No se pudo abrir el enlace externo:', err)
+    })
+  } catch {
+    // ignore invalid URLs
+  }
+}
+
+function isInternalUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl)
+    if (isDev) return parsed.origin === new URL(DEV_SERVER_URL).origin
+    if (parsed.protocol !== 'file:') return false
+    const clean = new URL(parsed.href)
+    clean.search = ''
+    clean.hash = ''
+    const target = path.resolve(fileURLToPath(clean))
+    const rendererRoot = path.resolve(__dirname, '../renderer')
+    return target === rendererRoot || target.startsWith(rendererRoot + path.sep)
+  } catch {
+    return false
+  }
+}
+
+function applyTheme(isDark: boolean, options: { persist: boolean; notify: boolean }): void {
+  nativeTheme.themeSource = isDark ? 'dark' : 'light'
+  if (options.persist && isDatabaseOpen()) {
+    try {
+      updateSettings(getDatabase(), { theme: isDark ? 'dark' : 'light' })
+    } catch (err) {
+      console.error('No se pudo guardar el tema:', err)
+    }
+  }
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (win.isDestroyed()) continue
+    win.setBackgroundColor(windowBackground(isDark))
+    if (options.notify) win.webContents.send('menu:toggleDarkMode', isDark)
+  }
+}
+
+function buildMenu(win: BrowserWindow): void {
+  const isDark = nativeTheme.shouldUseDarkColors
+  const template: Electron.MenuItemConstructorOptions[] = [
     {
       label: 'Archivo',
       submenu: [
         { label: 'Añadir Feed', accelerator: 'CmdOrCtrl+N', click: () => win.webContents.send('menu:addFeed') },
-        { type: 'separator' },
         { label: 'Importar OPML', click: () => win.webContents.send('menu:importOpml') },
         { label: 'Exportar OPML', click: () => win.webContents.send('menu:exportOpml') },
         { type: 'separator' },
-        ...(isDev ? [{ label: 'Recargar', accelerator: 'CmdOrCtrl+R', role: 'reload' }] : []),
+        ...(isDev ? [{ label: 'Recargar', accelerator: 'CmdOrCtrl+R', role: 'reload' as const }] : []),
         { label: 'Salir', accelerator: 'CmdOrCtrl+Q', role: 'quit' },
       ],
     },
     {
       label: 'Ver',
       submenu: [
-        { label: 'Modo Oscuro', type: 'checkbox', checked: nativeTheme.shouldUseDarkColors, click: (menuItem: Electron.MenuItem) => {
-          win.webContents.send('menu:toggleDarkMode', menuItem.checked)
-        }},
+        {
+          id: 'toggle-dark-mode',
+          label: 'Modo Oscuro',
+          type: 'checkbox',
+          checked: isDark,
+          click: (menuItem) => {
+            applyTheme(Boolean(menuItem.checked), { persist: true, notify: true })
+          },
+        },
         { type: 'separator' },
         { label: 'Acercar', role: 'zoomIn' },
         { label: 'Alejar', role: 'zoomOut' },
@@ -57,44 +108,152 @@ function createWindow(): void {
     {
       label: 'Ayuda',
       submenu: [
-        { label: 'Acerca de OpenRSS', click: () => {
-          dialog.showMessageBox(win, {
-            type: 'info',
-            title: 'Acerca de OpenRSS',
-            message: 'OpenRSS v1.0.0',
-            detail: 'Lector RSS de escritorio moderno y rápido.\n\nCreado con Electron, React, TypeScript y SQLite.\n\n© 2024 OpenRSS',
-          })
-        }},
+        {
+          label: 'Acerca de OpenRSS',
+          click: () => {
+            const year = new Date().getFullYear()
+            void dialog.showMessageBox(win, {
+              type: 'info',
+              title: 'Acerca de OpenRSS',
+              message: `OpenRSS v${app.getVersion()}`,
+              detail: `Lector RSS de escritorio moderno y rápido.\n\nCreado con Electron, React, TypeScript y SQLite.\n\n© ${year} OpenRSS`,
+            })
+          },
+        },
       ],
     },
   ]
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
 
-  const menu = Menu.buildFromTemplate(menuTemplate as any)
-  Menu.setApplicationMenu(menu)
-
-  if (isDev) {
-    win.loadURL('http://localhost:5173')
-    win.webContents.openDevTools()
-  } else {
-    win.loadFile(path.join(__dirname, '../renderer/index.html'))
+async function runAutoRefresh(trigger: 'manual' | 'startup' | 'interval', staleMinutes?: number): Promise<void> {
+  if (!isDatabaseOpen() || autoRefreshRunning) return
+  if (BrowserWindow.getAllWindows().length === 0) return
+  autoRefreshRunning = true
+  try {
+    const result = await refreshAllFeedsService(getDatabase(), { trigger, staleMinutes })
+    if (result.failed > 0) {
+      console.error(`Auto-refresh (${trigger}): ${result.failed} feed(s) fallaron.`)
+    }
+    if (result.processed > 0) {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) win.webContents.send('app:feedsUpdated', result)
+      }
+    }
+  } catch (err) {
+    console.error(`Auto-refresh (${trigger}) error:`, err)
+  } finally {
+    autoRefreshRunning = false
   }
 }
 
-app.whenReady().then(() => {
-  initDatabase()
-  registerIpcHandlers()
-  createWindow()
+function createWindow(): void {
+  const settings = getSettings(getDatabase())
+  const isDark = settings.theme === 'dark'
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow()
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    minWidth: 900,
+    minHeight: 600,
+    title: 'OpenRSS',
+    icon: path.join(__dirname, '../../resources/icon.png'),
+    backgroundColor: windowBackground(isDark),
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/index.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+    },
+  })
+  mainWindow = win
+
+  win.once('ready-to-show', () => win.show())
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null
+  })
+
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (!isInternalUrl(url)) openExternalUrl(url)
+    return { action: 'deny' }
+  })
+
+  win.webContents.on('will-navigate', (event, url) => {
+    if (isInternalUrl(url)) return
+    event.preventDefault()
+    openExternalUrl(url)
+  })
+
+  buildMenu(win)
+
+  win.webContents.once('did-finish-load', () => {
+    if (startupRefreshScheduled) return
+    startupRefreshScheduled = true
+    setTimeout(() => {
+      void runAutoRefresh('startup', AUTO_REFRESH_MINUTES)
+    }, 1500)
+  })
+
+  if (isDev) {
+    void win.loadURL(DEV_SERVER_URL)
+    if (process.argv.includes('--devtools')) win.webContents.openDevTools()
+  } else {
+    void win.loadFile(path.join(__dirname, '../renderer/index.html'))
+  }
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock()
+if (!gotSingleInstanceLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore()
+      mainWindow.show()
+      mainWindow.focus()
     }
   })
-})
+
+  app.whenReady().then(() => {
+    fs.mkdirSync(app.getPath('userData'), { recursive: true })
+    initDatabase(getDbPath())
+    const settings = getSettings(getDatabase())
+    nativeTheme.themeSource = settings.theme
+    registerIpcHandlers()
+    createWindow()
+
+    refreshTimer = setInterval(() => {
+      void runAutoRefresh('interval')
+    }, AUTO_REFRESH_MINUTES * 60 * 1000)
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        if (!isDatabaseOpen()) initDatabase(getDbPath())
+        createWindow()
+      }
+    })
+  })
+}
 
 app.on('window-all-closed', () => {
-  closeDatabase()
-  if (process.platform !== 'darwin') {
-    app.quit()
+  if (process.platform !== 'darwin') app.quit()
+})
+
+app.on('before-quit', () => {
+  if (refreshTimer) {
+    clearInterval(refreshTimer)
+    refreshTimer = null
   }
+  closeDatabase()
+})
+
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled rejection:', reason)
+})
+
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught exception:', err)
 })
