@@ -21,6 +21,24 @@ function Svg({ children, className = 'w-4 h-4', ...props }: IconProps) {
   )
 }
 
+export function OpenRssMark({ className = 'w-4 h-4', ...props }: IconProps) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 512 512"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+      {...props}
+    >
+      <circle cx="256" cy="256" r="186" stroke="currentColor" strokeWidth={76} />
+      <path d="M192 234a86 86 0 0 1 86 86" stroke="currentColor" strokeWidth={36} strokeLinecap="round" />
+      <path d="M192 174a146 146 0 0 1 146 146" stroke="currentColor" strokeWidth={36} strokeLinecap="round" />
+      <circle cx="192" cy="320" r="34" fill="currentColor" />
+    </svg>
+  )
+}
+
 export function SearchIcon(props: IconProps) {
   return (
     <Svg {...props}>

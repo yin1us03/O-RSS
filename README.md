@@ -1,3 +1,5 @@
+![OpenRSS — Lector RSS de escritorio, rápido y privado](brand/banners/openrss-banner-readme-1600x400.png)
+
 # OpenRSS
 
 Lector RSS de escritorio moderno y rápido. Construido con Electron, React, TypeScript y SQLite.
@@ -35,7 +37,7 @@ Lector RSS de escritorio moderno y rápido. Construido con Electron, React, Type
 
 Descarga el instalador para Windows x64 desde [Releases](https://github.com/yin1us03/OpenRSS/releases):
 
--   `OpenRSS Setup 1.1.0.exe`
+-   `OpenRSS Setup 0.1.1.exe`
 
 ### Compilar desde fuente
 
@@ -88,6 +90,16 @@ La base de datos SQLite (`openrss.db`) se guarda en la carpeta de datos de usuar
 -   **Vitest** - Pruebas unitarias
 -   **ESLint** - Análisis estático
 -   **electron-builder** - Empaquetado
+
+## Marca
+
+El logotipo de OpenRSS (la «O» con ondas RSS), sus iconos y sus banners están en [`brand/`](brand/README.md):
+
+-   `brand/svg/`: fuentes vectoriales (símbolo, icono de app, lockups y banners).
+-   `brand/png/`: exportaciones PNG del icono de app (16–1024 px), símbolo y lockups.
+-   `brand/windows/icon.ico` y `brand/macos/icon.icns`: iconos de aplicación.
+-   `brand/favicon/`: favicon en SVG, ICO y PNG.
+-   `brand/banners/`: banner para README (1600×400) y social preview de GitHub (1280×640).
 
 ## Licencia
 

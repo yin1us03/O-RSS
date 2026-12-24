@@ -1,6 +1,6 @@
 {
   "name": "openrss",
-  "version": "1.1.0",
+  "version": "0.1.1",
   "description": "Lector RSS de escritorio moderno y rápido",
   "type": "module",
   "main": "dist/main/index.js",
@@ -28,6 +28,7 @@
       "resources/**/*"
     ],
     "win": {
+      "icon": "resources/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -38,6 +39,7 @@
       ]
     },
     "mac": {
+      "icon": "resources/icon.icns",
       "target": [
         {
           "target": "dmg",
@@ -53,7 +55,9 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "resources/icon.ico",
+      "uninstallerIcon": "resources/icon.ico"
     }
   },
   "keywords": [

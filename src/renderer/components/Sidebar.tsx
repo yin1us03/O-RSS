@@ -9,6 +9,7 @@ import {
   ListIcon,
   MoonIcon,
   MoreIcon,
+  OpenRssMark,
   PencilIcon,
   PlusIcon,
   RefreshIcon,
@@ -121,10 +122,12 @@ export default function Sidebar({
   return (
     <aside className="w-60 h-full bg-app-sidebar flex flex-col shrink-0 border-r border-app-border">
       <div className="p-4 pb-3 border-b border-app-border flex items-center gap-2">
-        <span className="w-7 h-7 rounded-lg bg-accent/15 text-accent flex items-center justify-center shrink-0">
-          <RssIcon className="w-4 h-4" />
+        <span className="w-7 h-7 text-accent flex items-center justify-center shrink-0">
+          <OpenRssMark className="w-7 h-7" />
         </span>
-        <h1 className="text-base font-bold text-app-text tracking-tight">OpenRSS</h1>
+        <h1 className="text-base font-bold text-app-text tracking-tight">
+          Open<span className="text-accent">RSS</span>
+        </h1>
       </div>
 
       <div className="px-3 py-3 border-b border-app-border">
