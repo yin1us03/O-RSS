@@ -16,6 +16,13 @@ const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173
 const AUTO_REFRESH_MINUTES = 30
 const DARK_BG = '#0f0f1a'
 const LIGHT_BG = '#f5f6fa'
+const APP_NAME = 'O-RSS'
+const LEGACY_APP_NAME = 'OpenRSS'
+const DB_FILENAME = 'o-rss.db'
+const LEGACY_DB_FILENAME = 'openrss.db'
+
+app.setName(APP_NAME)
+app.setPath('userData', path.join(app.getPath('appData'), APP_NAME))
 
 let mainWindow: BrowserWindow | null = null
 let refreshTimer: NodeJS.Timeout | null = null
@@ -23,7 +30,19 @@ let autoRefreshRunning = false
 let startupRefreshScheduled = false
 
 function getDbPath(): string {
-  return path.join(app.getPath('userData'), 'openrss.db')
+  return path.join(app.getPath('userData'), DB_FILENAME)
+}
+
+function migrateLegacyDatabase(dbPath: string): void {
+  if (fs.existsSync(dbPath)) return
+  const legacyDbPath = path.join(app.getPath('appData'), LEGACY_APP_NAME, LEGACY_DB_FILENAME)
+  if (!fs.existsSync(legacyDbPath)) return
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true })
+  for (const suffix of ['', '-wal', '-shm']) {
+    const source = `${legacyDbPath}${suffix}`
+    if (fs.existsSync(source)) fs.copyFileSync(source, `${dbPath}${suffix}`)
+  }
+  console.log(`Migrated legacy database from ${legacyDbPath} to ${dbPath}`)
 }
 
 function windowBackground(isDark: boolean): string {
@@ -112,12 +131,12 @@ function buildMenu(win: BrowserWindow): void {
       label: 'Ayuda',
       submenu: [
         {
-          label: 'Acerca de OpenRSS',
+          label: 'Acerca de O-RSS',
           click: () => {
             void dialog.showMessageBox(win, {
               type: 'info',
-              title: 'Acerca de OpenRSS',
-              message: `OpenRSS v${app.getVersion()}`,
+              title: 'Acerca de O-RSS',
+              message: `O-RSS v${app.getVersion()}`,
               detail: `Lector RSS de escritorio moderno y rápido.\n\nCreado con Electron, React, TypeScript y SQLite.\n\n© 2026 Eugenio Moreta Villar (Yin1us)\nLicencia: GPL-3.0-or-later`,
             })
           },
@@ -158,7 +177,7 @@ function createWindow(): void {
     height: 800,
     minWidth: 900,
     minHeight: 600,
-    title: 'OpenRSS',
+    title: 'O-RSS',
     icon: path.join(__dirname, '../../resources/icon.png'),
     backgroundColor: windowBackground(isDark),
     show: false,
@@ -220,8 +239,10 @@ if (!gotSingleInstanceLock) {
   })
 
   app.whenReady().then(() => {
+    const dbPath = getDbPath()
     fs.mkdirSync(app.getPath('userData'), { recursive: true })
-    initDatabase(getDbPath())
+    migrateLegacyDatabase(dbPath)
+    initDatabase(dbPath)
     const settings = getSettings(getDatabase())
     nativeTheme.themeSource = settings.theme
     registerIpcHandlers()

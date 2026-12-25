@@ -12,7 +12,7 @@ const DEV_CSP =
 
 function devCspPlugin(): Plugin {
   return {
-    name: 'openrss-dev-csp',
+    name: 'o-rss-dev-csp',
     transformIndexHtml(html, ctx) {
       if (!ctx.server) return html
       return html.replace(

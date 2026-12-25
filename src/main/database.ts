@@ -275,6 +275,16 @@ function migrateToV1(conn: Database.Database, dbPath: string): void {
   conn.pragma('user_version = 1')
 }
 
+function migrateToV2(conn: Database.Database): void {
+  const migrate = conn.transaction(() => {
+    conn
+      .prepare("UPDATE articles SET guid = 'o-rss:' || substr(guid, 9) WHERE guid LIKE 'openrss:%'")
+      .run()
+  })
+  migrate()
+  conn.pragma('user_version = 2')
+}
+
 export function initDatabase(dbPath: string): Database.Database {
   if (db) {
     try {
@@ -293,6 +303,9 @@ export function initDatabase(dbPath: string): Database.Database {
   const version = conn.pragma('user_version', { simple: true }) as number
   if (version < 1) {
     migrateToV1(conn, dbPath)
+  }
+  if (version < 2) {
+    migrateToV2(conn)
   }
 
   db = conn

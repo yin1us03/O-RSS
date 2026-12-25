@@ -14,7 +14,7 @@ import type {
   UpdateFeedPatch,
 } from '../shared/types'
 import { getDatabase } from './database'
-import { OpenRssError, errorMessage, toAppError } from './errors'
+import { ORssError, errorMessage, toAppError } from './errors'
 import * as repo from './repository'
 import * as services from './services'
 
@@ -37,7 +37,7 @@ function register<T>(channel: string, fn: (event: IpcMainInvokeEvent, ...args: a
 
 function requireId(value: unknown, label: string): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
-    throw new OpenRssError('INVALID_INPUT', `${label} no es válido.`)
+    throw new ORssError('INVALID_INPUT', `${label} no es válido.`)
   }
   return value
 }
@@ -50,15 +50,15 @@ export function registerIpcHandlers(): void {
 
   register('db:updateFeed', (_event, id: unknown, patch: UpdateFeedPatch) => {
     const feedId = requireId(id, 'El id del feed')
-    if (!patch || typeof patch !== 'object') throw new OpenRssError('INVALID_INPUT', 'Datos de actualización no válidos.')
+    if (!patch || typeof patch !== 'object') throw new ORssError('INVALID_INPUT', 'Datos de actualización no válidos.')
     const safePatch: UpdateFeedPatch = {}
     if (patch.title !== undefined) {
-      if (typeof patch.title !== 'string') throw new OpenRssError('INVALID_INPUT', 'El título no es válido.')
+      if (typeof patch.title !== 'string') throw new ORssError('INVALID_INPUT', 'El título no es válido.')
       safePatch.title = patch.title
     }
     if (patch.category_id !== undefined) {
       if (patch.category_id !== null && (typeof patch.category_id !== 'number' || !Number.isInteger(patch.category_id))) {
-        throw new OpenRssError('INVALID_INPUT', 'La categoría no es válida.')
+        throw new ORssError('INVALID_INPUT', 'La categoría no es válida.')
       }
       safePatch.category_id = patch.category_id
     }
@@ -71,13 +71,13 @@ export function registerIpcHandlers(): void {
   })
 
   register('feeds:discover', (_event, inputUrl: unknown) => {
-    if (typeof inputUrl !== 'string') throw new OpenRssError('INVALID_URL', 'Introduce una URL de feed.')
+    if (typeof inputUrl !== 'string') throw new ORssError('INVALID_URL', 'Introduce una URL de feed.')
     return services.discoverFeedService(inputUrl)
   })
 
   register('feeds:add', (_event, input: AddFeedInput) => {
     if (!input || typeof input !== 'object' || typeof input.url !== 'string') {
-      throw new OpenRssError('INVALID_URL', 'Introduce una URL de feed.')
+      throw new ORssError('INVALID_URL', 'Introduce una URL de feed.')
     }
     const categoryId = typeof input.category_id === 'number' ? input.category_id : null
     return services.addFeedService(getDatabase(), input.url, { categoryId })
@@ -93,12 +93,12 @@ export function registerIpcHandlers(): void {
   register('categories:get', () => repo.listCategories(getDatabase()))
 
   register('categories:add', (_event, name: unknown) => {
-    if (typeof name !== 'string') throw new OpenRssError('INVALID_INPUT', 'El nombre de la categoría no es válido.')
+    if (typeof name !== 'string') throw new ORssError('INVALID_INPUT', 'El nombre de la categoría no es válido.')
     return repo.addCategory(getDatabase(), name)
   })
 
   register('categories:rename', (_event, id: unknown, name: unknown) => {
-    if (typeof name !== 'string') throw new OpenRssError('INVALID_INPUT', 'El nombre de la categoría no es válido.')
+    if (typeof name !== 'string') throw new ORssError('INVALID_INPUT', 'El nombre de la categoría no es válido.')
     return repo.renameCategory(getDatabase(), requireId(id, 'El id de la categoría'), name)
   })
 
@@ -118,7 +118,7 @@ export function registerIpcHandlers(): void {
 
   register('articles:getOne', (_event, id: unknown) => {
     const article = repo.getArticleById(getDatabase(), requireId(id, 'El id del artículo'))
-    if (!article) throw new OpenRssError('NOT_FOUND', 'El artículo no existe.')
+    if (!article) throw new ORssError('NOT_FOUND', 'El artículo no existe.')
     return article
   })
 
@@ -128,7 +128,7 @@ export function registerIpcHandlers(): void {
 
   register('articles:markAllRead', (_event, input: MarkAllReadInput) => {
     if (!input || typeof input !== 'object' || !VIEW_FILTERS.has(input.filter)) {
-      throw new OpenRssError('INVALID_INPUT', 'Filtro no válido.')
+      throw new ORssError('INVALID_INPUT', 'Filtro no válido.')
     }
     const feedId = input.feedId === null || input.feedId === undefined ? null : requireId(input.feedId, 'El id del feed')
     return { updated: repo.markAllRead(getDatabase(), { feedId, filter: input.filter }) }
@@ -167,7 +167,7 @@ export function registerIpcHandlers(): void {
     try {
       content = fs.readFileSync(result.filePaths[0], 'utf-8')
     } catch (err) {
-      throw new OpenRssError('UNKNOWN', `No se pudo leer el archivo OPML: ${errorMessage(err)}`)
+      throw new ORssError('UNKNOWN', `No se pudo leer el archivo OPML: ${errorMessage(err)}`)
     }
     const outcome = await services.importOpmlContent(getDatabase(), content)
     return { cancelled: false, ...outcome }
@@ -177,7 +177,7 @@ export function registerIpcHandlers(): void {
     const win = BrowserWindow.fromWebContents(event.sender)
     const options: Electron.SaveDialogOptions = {
       title: 'Exportar OPML',
-      defaultPath: 'openrss-feeds.opml',
+      defaultPath: 'o-rss-feeds.opml',
       filters: [{ name: 'OPML', extensions: ['opml'] }],
     }
     const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
@@ -188,7 +188,7 @@ export function registerIpcHandlers(): void {
     try {
       fs.writeFileSync(result.filePath, content, 'utf-8')
     } catch (err) {
-      throw new OpenRssError('UNKNOWN', `No se pudo guardar el archivo OPML: ${errorMessage(err)}`)
+      throw new ORssError('UNKNOWN', `No se pudo guardar el archivo OPML: ${errorMessage(err)}`)
     }
     return { cancelled: false, exported: repo.listFeeds(getDatabase()).length }
   })

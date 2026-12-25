@@ -3,12 +3,12 @@
 
 import type { AppError, ErrorCode } from '../shared/types'
 
-export class OpenRssError extends Error {
+export class ORssError extends Error {
   code: ErrorCode
 
   constructor(code: ErrorCode, message: string) {
     super(message)
-    this.name = 'OpenRssError'
+    this.name = 'ORssError'
     this.code = code
   }
 }
@@ -19,7 +19,7 @@ export function errorMessage(err: unknown): string {
 }
 
 export function toAppError(err: unknown): AppError {
-  if (err instanceof OpenRssError) {
+  if (err instanceof ORssError) {
     return { code: err.code, message: err.message }
   }
   if (err instanceof Error) {

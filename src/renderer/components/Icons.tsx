@@ -24,7 +24,7 @@ function Svg({ children, className = 'w-4 h-4', ...props }: IconProps) {
   )
 }
 
-export function OpenRssMark({ className = 'w-4 h-4', ...props }: IconProps) {
+export function ORssMark({ className = 'w-4 h-4', ...props }: IconProps) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"

@@ -12,7 +12,7 @@ import {
   ListIcon,
   MoonIcon,
   MoreIcon,
-  OpenRssMark,
+  ORssMark,
   PencilIcon,
   PlusIcon,
   RefreshIcon,
@@ -126,10 +126,10 @@ export default function Sidebar({
     <aside className="w-60 h-full bg-app-sidebar flex flex-col shrink-0 border-r border-app-border">
       <div className="p-4 pb-3 border-b border-app-border flex items-center gap-2">
         <span className="w-7 h-7 text-accent flex items-center justify-center shrink-0">
-          <OpenRssMark className="w-7 h-7" />
+          <ORssMark className="w-7 h-7" />
         </span>
         <h1 className="text-base font-bold text-app-text tracking-tight">
-          Open<span className="text-accent">RSS</span>
+          O-<span className="text-accent">RSS</span>
         </h1>
       </div>
 
@@ -307,7 +307,7 @@ export default function Sidebar({
         >
           {isDark ? <SunIcon className="w-4 h-4" /> : <MoonIcon className="w-4 h-4" />}
         </button>
-        <span className="ml-auto text-[11px] text-app-subtle pr-1">OpenRSS</span>
+        <span className="ml-auto text-[11px] text-app-subtle pr-1">O-RSS</span>
       </div>
     </aside>
   )
