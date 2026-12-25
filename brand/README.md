@@ -1,75 +1,75 @@
-# Identidad de marca — OpenRSS
+# Brand identity — O-RSS
 
-Kit de marca de **OpenRSS** (versión `0.1.1`): símbolo, lockups, iconos de aplicación, favicon y banners.
+Brand kit for **O-RSS** (version `0.1.1`): symbol, lockups, app icons, favicon and banners.
 
-## Concepto
+## Concept
 
-El símbolo es una **«O» completa y geométrica** —el anillo coral— que contiene la señal RSS: un punto y dos arcos cortos concéntricos que se abren hacia arriba-derecha. Doble lectura: inicial de **OpenRSS** y emisión de un feed. Estilo plano, minimalista y con líneas cortas pero significativas; sin degradados en el símbolo.
+The symbol is a **complete, geometric "O"** — the coral ring — containing the RSS signal: a dot and two short concentric arcs opening toward the top right. It reads two ways: as the initial of **O-RSS** and as a feed broadcast. Flat, minimalist style with short but meaningful strokes; no gradients on the symbol.
 
-Geometría maestra (`viewBox="0 0 512 512"`):
+Master geometry (`viewBox="0 0 512 512"`):
 
-- Anillo: centro `(256, 256)`, radio `186`, grosor `76`.
-- Punto RSS: `(192, 320)`, radio `34`.
-- Arcos: centro `(192, 320)`, radios `86` y `146`, grosor `36`, extremos redondeados.
-- Variante óptica para tamaños pequeños (16–32 px): anillo `82`, arcos `42`, radios `84`/`148`, punto `37` y escala `0.88` dentro del icono de app. Se usa en `favicon/` y en los PNG de 16, 24 y 32 px.
+- Ring: center `(256, 256)`, radius `186`, stroke `76`.
+- RSS dot: `(192, 320)`, radius `34`.
+- Arcs: center `(192, 320)`, radii `86` and `146`, stroke `36`, rounded ends.
+- Optical variant for small sizes (16–32 px): ring `82`, arcs `42`, radii `84`/`148`, dot `37` and scale `0.88` inside the app icon. Used in `favicon/` and in the 16, 24 and 32 px PNGs.
 
-## Colores
+## Colors
 
-| Uso                                   | Color     |
-| ------------------------------------- | --------- |
-| Fondo oscuro / icono de app           | `#0f0f1a` |
-| Acento sobre fondo oscuro             | `#e94560` |
-| Acento sobre fondo claro              | `#c81e46` |
-| Texto principal sobre fondo oscuro    | `#eceef5` |
-| Texto principal sobre fondo claro     | `#1a1c28` |
-| Texto secundario (tagline en banners) | `#c7ccdc` |
-| Fondo claro de referencia             | `#f1f3f8` |
+| Use                                    | Color     |
+| -------------------------------------- | --------- |
+| Dark background / app icon             | `#0f0f1a` |
+| Accent on dark backgrounds             | `#e94560` |
+| Accent on light backgrounds            | `#c81e46` |
+| Primary text on dark backgrounds       | `#eceef5` |
+| Primary text on light backgrounds      | `#1a1c28` |
+| Secondary text (tagline in banners)    | `#c7ccdc` |
+| Light reference background             | `#f1f3f8` |
 
-El icono de app usa un fondo azul noche con un degradado muy sutil (`#17172b → #10101e → #0b0b15`) y un resplandor coral mínimo; el símbolo siempre es coral sólido (`#e94560` en la versión oscura).
+The app icon uses a night-blue background with a very subtle gradient (`#17172b → #10101e → #0b0b15`) and a minimal coral glow; the symbol is always solid coral (`#e94560` in the dark version).
 
-## Tipografía
+## Typography
 
-- **Wordmark:** Inter ExtraBold, tracking `-25/1000 em`. «Open» en color de texto y «RSS» en coral.
-- **Tagline:** Inter Medium. Texto oficial: «Lector RSS de escritorio, rápido y privado».
-- En la interfaz, el encabezado de la barra lateral usa Inter Bold con «Open» en color de texto y «RSS» en el acento del tema.
+- **Wordmark:** Inter ExtraBold, tracking `-25/1000 em`. "O-" in the text color and "RSS" in coral.
+- **Tagline:** Inter Medium. Official text: "Fast, private desktop RSS reader."
+- In the UI, the sidebar header uses Inter Bold with "O-" in the text color and "RSS" in the theme accent.
 
-Los SVG incluidos tienen el texto convertido a trazados para que no dependan de la fuente instalada.
+The included SVGs have text converted to outlines so they do not depend on installed fonts.
 
-## Contenido del kit
+## Kit contents
 
-| Ruta                            | Contenido                                                                                   |
-| ------------------------------- | ------------------------------------------------------------------------------------------- |
-| `svg/openrss-symbol.svg`        | Símbolo transparente principal (coral `#e94560`, para fondos oscuros).                      |
-| `svg/openrss-symbol-small.svg`  | Símbolo con ajuste óptico para tamaños pequeños (base del favicon).                         |
-| `svg/openrss-symbol-on-light.svg` | Símbolo para fondos claros (coral `#c81e46`).                                             |
-| `svg/openrss-app-icon.svg`      | Icono de app: contenedor redondeado + símbolo.                                              |
-| `svg/openrss-app-icon-small.svg`| Icono de app con ajuste óptico para 16–32 px.                                               |
-| `svg/openrss-lockup-dark.svg`   | Lockup horizontal para fondos oscuros (símbolo + «OpenRSS»).                                |
-| `svg/openrss-lockup-light.svg`  | Lockup horizontal para fondos claros.                                                       |
-| `svg/openrss-banner-social.svg` | Banner social 1280×640 (GitHub social preview y difusión).                                  |
-| `svg/openrss-banner-readme.svg` | Cabecera para README 1600×400.                                                              |
-| `png/app-icon/`                 | Icono de app en PNG: 16, 24, 32, 48, 64, 128, 256, 512 y 1024 px.                           |
-| `png/symbol/`                   | Símbolo transparente en PNG de 256, 512 y 1024 px (versión oscura y `on-light`).            |
-| `png/lockup/`                   | Lockup horizontal en PNG (1600 px de ancho, fondo transparente, versiones oscura y clara).  |
-| `windows/icon.ico`              | Icono de Windows multi-resolución: 16, 24, 32, 48, 64, 128 y 256 px.                        |
-| `macos/icon.icns`               | Icono de macOS multi-resolución: 16–1024 px (incluye variantes `@2x`).                      |
-| `favicon/favicon.svg`           | Favicon vectorial (símbolo transparente con ajuste óptico).                                 |
-| `favicon/favicon.ico`           | Favicon ICO multi-resolución: 16, 32 y 48 px.                                               |
-| `favicon/favicon-{16,32,48}.png`| Favicon PNG transparente.                                                                   |
-| `banners/`                      | `openrss-banner-social-1280x640.png` y `openrss-banner-readme-1600x400.png`.                |
+| Path                              | Contents                                                                                    |
+| --------------------------------- | ------------------------------------------------------------------------------------------- |
+| `svg/o-rss-symbol.svg`            | Main transparent symbol (coral `#e94560`, for dark backgrounds).                            |
+| `svg/o-rss-symbol-small.svg`      | Optically adjusted symbol for small sizes (favicon base).                                   |
+| `svg/o-rss-symbol-on-light.svg`   | Symbol for light backgrounds (coral `#c81e46`).                                             |
+| `svg/o-rss-app-icon.svg`          | App icon: rounded container + symbol.                                                       |
+| `svg/o-rss-app-icon-small.svg`    | App icon with optical adjustment for 16–32 px.                                              |
+| `svg/o-rss-lockup-dark.svg`       | Horizontal lockup for dark backgrounds (symbol + "O-RSS").                                  |
+| `svg/o-rss-lockup-light.svg`      | Horizontal lockup for light backgrounds.                                                    |
+| `svg/o-rss-banner-social.svg`     | 1280×640 social banner (GitHub social preview and sharing).                                 |
+| `svg/o-rss-banner-readme.svg`     | 1600×400 README header.                                                                     |
+| `png/app-icon/`                   | App icon PNGs: 16, 24, 32, 48, 64, 128, 256, 512 and 1024 px.                               |
+| `png/symbol/`                     | Transparent symbol PNGs at 256, 512 and 1024 px (dark and `on-light` versions).             |
+| `png/lockup/`                     | Horizontal lockup PNGs (1600 px wide, transparent background, dark and light versions).     |
+| `windows/icon.ico`                | Multi-resolution Windows icon: 16, 24, 32, 48, 64, 128 and 256 px.                          |
+| `macos/icon.icns`                 | Multi-resolution macOS icon: 16–1024 px (including `@2x` variants).                         |
+| `favicon/favicon.svg`             | Vector favicon (transparent symbol with optical adjustment).                                |
+| `favicon/favicon.ico`             | Multi-resolution ICO favicon: 16, 32 and 48 px.                                             |
+| `favicon/favicon-{16,32,48}.png`  | Transparent favicon PNGs.                                                                   |
+| `banners/`                        | `o-rss-banner-social-1280x640.png` and `o-rss-banner-readme-1600x400.png`.                  |
 
-Los iconos de aplicación usados por el proyecto están en `resources/icon.png`, `resources/icon.ico` y `resources/icon.icns`; el favicon servido por la app está en `src/renderer/public/favicon.svg` y `favicon.ico`.
+The app icons used by the project are in `resources/icon.png`, `resources/icon.ico` and `resources/icon.icns`; the favicon served by the app is in `src/renderer/public/favicon.svg` and `favicon.ico`.
 
-## Normas de uso
+## Usage guidelines
 
-- **Fondo:** usa el lockup oscuro sobre fondos oscuros (azul noche) y el lockup claro sobre fondos claros. Para fondos arbitrarios, usa el símbolo en el acento que garantice contraste (`#e94560` sobre oscuro, `#c81e46` sobre claro).
-- **Área de respeto:** deja libre alrededor del símbolo al menos el diámetro del punto RSS (`≈ 1/6` del diámetro exterior del anillo).
-- **Tamaño mínimo:** 16 px para el icono de app y el favicon; 24 px para el símbolo suelto.
-- **No hacer:** deformar, rotar, inclinar, cambiar la proporción de los arcos, recolorear fuera de la paleta, añadir sombras/contornos al símbolo ni colocar el lockup oscuro sobre fondos claros (o viceversa).
-- **Banners:** `banners/openrss-banner-readme-1600x400.png` ya está insertado al inicio de `README.md`. El banner de `1280×640` puede subirse como **Social preview** en *Settings → General → Social preview* de GitHub y usarse en la ficha de releases.
+- **Background:** use the dark lockup on dark backgrounds (night blue) and the light lockup on light backgrounds. For arbitrary backgrounds, use the symbol in whichever accent guarantees contrast (`#e94560` on dark, `#c81e46` on light).
+- **Clear space:** leave at least the diameter of the RSS dot free around the symbol (`≈ 1/6` of the ring's outer diameter).
+- **Minimum size:** 16 px for the app icon and favicon; 24 px for the standalone symbol.
+- **Don't:** deform, rotate, skew, change the arc proportions, recolor outside the palette, add shadows/outlines to the symbol, or place the dark lockup on light backgrounds (or vice versa).
+- **Banners:** `banners/o-rss-banner-readme-1600x400.png` is already embedded at the top of `README.md`. The `1280×640` banner can be uploaded as the **Social preview** in *Settings → General → Social preview* on GitHub and used on the releases page.
 
-## Aplicación en el producto
+## Product usage
 
-- Icono de app/instalador/ejecutable (Windows `.ico`, macOS `.icns`) configurado en `package.json`.
-- Icono de ventana (`resources/icon.png`), barra lateral (`OpenRssMark` en React) y favicon (`src/renderer/public/`).
-- Banner en el README y guía de marca en `brand/`.
+- App/installer/executable icon (Windows `.ico`, macOS `.icns`) configured in `package.json`.
+- Window icon (`resources/icon.png`), sidebar mark (React component) and favicon (`src/renderer/public/`).
+- README banner and brand guide in `brand/`.

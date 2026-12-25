@@ -1,106 +1,104 @@
-![OpenRSS — Lector RSS de escritorio, rápido y privado](brand/banners/openrss-banner-readme-1600x400.png)
+![O-RSS — Fast, private desktop RSS reader](brand/banners/o-rss-banner-readme-1600x400.png)
 
-# OpenRSS
+# O-RSS
 
-Lector RSS de escritorio moderno y rápido. Construido con Electron, React, TypeScript y SQLite.
+A fast, modern desktop RSS reader built with Electron, React, TypeScript and SQLite.
 
-## Características
+## Features
 
--   **Lectura de feeds RSS/Atom**: Añade feeds por URL directa o descubre automáticamente el feed a partir de la URL de una web (`<link rel="alternate">`). Si la web ofrece varios feeds, puedes elegir cuál añadir.
--   **Organización por categorías**: Crea, renombra y elimina categorías, y asigna cada feed a la categoría que quieras.
--   **Gestión de feeds**: Renombra feeds, cambia su categoría o elimínalos (con confirmación) desde el menú contextual del feed.
--   **Filtros inteligentes**: Todos, No leídos, Favoritos y Leer más tarde.
--   **Búsqueda global**: Busca por título, resumen, autor o contenido en todos tus feeds, con paginación mediante «Cargar más».
--   **«Leer todo»**: Marca como leídos los artículos no leídos de la vista actual (feed y filtro activos), con confirmación si afecta a todos los feeds o a muchos artículos.
--   **Lector integrado seguro**: El contenido HTML de los artículos se sanea con DOMPurify y se muestra con tipografía ajustable (A− / A+) y opción de copiar el enlace.
--   **Marcar leído/no leído, favoritos y guardar**: Desde la lista de artículos o desde el lector.
--   **Atajos de teclado**: `J`/`K` para navegar, `M` para leído/no leído, `F` para favoritos, `?` para ver la ayuda.
--   **Tema claro y oscuro**: Tema oscuro por defecto; cambia desde la barra lateral o el menú Ver. Se guarda tu preferencia.
--   **Actualización automática**: Al arrancar se actualizan los feeds desactualizados (más de 30 minutos) y se repite cada 30 minutos en segundo plano. También puedes actualizar manualmente con el botón de refresco.
--   **Importar/Exportar OPML**: Importa feeds desde otros lectores (con resumen de importados, duplicados y fallidos) y exporta tu suscripción.
--   **Base de datos local SQLite**: Todo se almacena localmente, sin cuentas ni servidores. Las migraciones de esquema se hacen automáticamente con copia de seguridad previa.
+- **RSS/Atom feed reading**: Add feeds by direct URL or automatically discover the feed from a website URL (`<link rel="alternate">`). If a site offers several feeds, you can choose which one to add.
+- **Category organization**: Create, rename and delete categories, and assign each feed to the category you want.
+- **Feed management**: Rename feeds, change their category or delete them (with confirmation) from the feed context menu.
+- **Smart filters**: All, Unread, Favorites and Read later.
+- **Global search**: Search by title, summary, author or content across all your feeds, with pagination via "Load more".
+- **"Mark all as read"**: Marks unread articles as read in the current view (active feed and filter), with confirmation if it affects all feeds or many articles.
+- **Secure built-in reader**: Article HTML is sanitized with DOMPurify and displayed with adjustable typography (A− / A+) and an option to copy the link.
+- **Read/unread, favorites and save for later**: From the article list or from the reader.
+- **Keyboard shortcuts**: `J`/`K` to navigate, `M` for read/unread, `F` for favorites, `?` to view help.
+- **Light and dark themes**: Dark by default; switch from the sidebar or the View menu. Your preference is saved.
+- **Automatic updates**: On startup, stale feeds (older than 30 minutes) are refreshed and this repeats every 30 minutes in the background. You can also refresh manually with the refresh button.
+- **OPML import/export**: Import feeds from other readers (with a summary of imported, duplicate and failed feeds) and export your subscriptions.
+- **Local SQLite database**: Everything is stored locally, with no accounts or servers. Schema migrations run automatically after a backup is created.
 
-## Atajos de teclado
+## Keyboard shortcuts
 
-| Tecla        | Acción                                      |
-| ------------ | ------------------------------------------- |
-| `J` / `K`    | Artículo siguiente / anterior               |
-| `M`          | Marcar como leído / no leído                |
-| `F`          | Añadir / quitar de favoritos                |
-| `?`          | Mostrar ayuda de atajos                     |
-| `Ctrl+N`     | Añadir feed (desde el menú o barra lateral) |
-| `Esc`        | Cerrar el modal o menú abierto              |
+| Key        | Action                                     |
+| ---------- | ------------------------------------------ |
+| `J` / `K`  | Next / previous article                    |
+| `M`        | Mark as read / unread                      |
+| `F`        | Add / remove from favorites                |
+| `?`        | Show shortcut help                         |
+| `Ctrl+N`   | Add feed (from the menu or sidebar)        |
+| `Esc`      | Close the open modal or menu               |
 
-## Instalación
+## Installation
 
-### Descargar ejecutable
+### Download the executable
 
-Descarga el instalador para Windows x64 desde [Releases](https://github.com/yin1us03/OpenRSS/releases):
+Download the Windows x64 installer from [Releases](https://github.com/yin1us03/O-RSS/releases).
 
--   `OpenRSS Setup 0.1.1.exe`
+### Build from source
 
-### Compilar desde fuente
-
-Requiere Node.js 20 o superior.
+Requires Node.js 20 or later.
 
 ```bash
-git clone https://github.com/yin1us03/OpenRSS.git
-cd OpenRSS
+git clone https://github.com/yin1us03/O-RSS.git
+cd O-RSS
 npm install
-npm run dev             # Desarrollo con Electron y hot reload
-npm run electron:build  # Compilar para la plataforma actual
+npm run dev             # Development with Electron and hot reload
+npm run electron:build  # Build for the current platform
 ```
 
-### Scripts disponibles
+### Available scripts
 
-| Comando                      | Descripción                                                     |
-| ---------------------------- | --------------------------------------------------------------- |
-| `npm run dev`                | Desarrollo con Electron y hot reload (Vite)                     |
-| `npm run build`              | Compila renderer, main y preload                                |
-| `npm run typecheck`          | Comprueba tipos de TypeScript (renderer y main/preload/tests)    |
-| `npm test`                   | Ejecuta las pruebas unitarias (Vitest con el Node de Electron)  |
-| `npm run lint`               | Ejecuta ESLint                                                  |
-| `npm run electron:dev`       | Alias de `npm run dev`                                          |
-| `npm run electron:build`     | Compila el instalador para la plataforma actual                 |
-| `npm run electron:build:win` | Compila el instalador NSIS para Windows x64                     |
-| `npm run electron:build:mac` | Compila el instalador DMG para macOS                            |
+| Command                      | Description                                                    |
+| ---------------------------- | -------------------------------------------------------------- |
+| `npm run dev`                | Development with Electron and hot reload (Vite)                |
+| `npm run build`              | Build renderer, main and preload                               |
+| `npm run typecheck`          | Type-check TypeScript (renderer and main/preload)              |
+| `npm test`                   | Run unit tests (Vitest with Electron's Node)                   |
+| `npm run lint`               | Run ESLint                                                     |
+| `npm run electron:dev`       | Alias for `npm run dev`                                        |
+| `npm run electron:build`     | Build the installer for the current platform                   |
+| `npm run electron:build:win` | Build the NSIS installer for Windows x64                       |
+| `npm run electron:build:mac` | Build the DMG installer for macOS                              |
 
-## Seguridad
+## Security
 
--   Aislamiento de contexto activado (`contextIsolation: true`), integración de Node desactivada (`nodeIntegration: false`) y sandbox activado (`sandbox: true`).
--   El preload usa un contrato IPC tipado y valida las entradas en el proceso principal.
--   La navegación dentro de la ventana está restringida a la propia aplicación; los enlaces externos se abren en el navegador del sistema solo si usan `http` o `https`.
--   Política CSP estricta en producción (más permisiva solo en desarrollo para el hot reload de Vite).
--   El contenido HTML de los feeds se sanea con una lista blanca de etiquetas y atributos antes de mostrarse.
+- Context isolation enabled (`contextIsolation: true`), Node integration disabled (`nodeIntegration: false`) and sandbox enabled (`sandbox: true`).
+- The preload uses a typed IPC contract and validates inputs in the main process.
+- In-window navigation is restricted to the app itself; external links open in the system browser only when they use `http` or `https`.
+- Strict CSP in production (more permissive only in development for Vite hot reload).
+- Feed HTML content is sanitized with a tag and attribute allowlist before being rendered.
 
-## Datos y copias de seguridad
+## Data and backups
 
-La base de datos SQLite (`openrss.db`) se guarda en la carpeta de datos de usuario de la aplicación (`%APPDATA%\openrss` en Windows). Al migrar desde una versión anterior se crea una copia de seguridad automática `openrss.db.bak-v0-<fecha>` junto a la base de datos, y los contadores de leído/favorito/guardado se conservan al fusionar artículos duplicados.
+Everything is stored locally in the app's user data folder (on Windows, under `%APPDATA%`). When migrating from an older version, an automatic backup of the SQLite database is created next to it, and read/favorite/saved counters are preserved when duplicate articles are merged.
 
-## Tecnologías
+## Tech stack
 
--   **Electron** - Shell de escritorio
--   **React** - UI
--   **TypeScript** - Tipado estático
--   **Vite** - Bundler
--   **Tailwind CSS** - Estilos
--   **better-sqlite3** - Base de datos local
--   **fast-xml-parser** - Análisis de RSS/Atom/OPML
--   **DOMPurify** - Saneamiento del HTML de los artículos
--   **Vitest** - Pruebas unitarias
--   **ESLint** - Análisis estático
--   **electron-builder** - Empaquetado
+- **Electron** - Desktop shell
+- **React** - UI
+- **TypeScript** - Static typing
+- **Vite** - Bundler
+- **Tailwind CSS** - Styling
+- **better-sqlite3** - Local database
+- **fast-xml-parser** - RSS/Atom/OPML parsing
+- **DOMPurify** - Article HTML sanitization
+- **Vitest** - Unit tests
+- **ESLint** - Static analysis
+- **electron-builder** - Packaging
 
-## Marca
+## Branding
 
-El logotipo de OpenRSS (la «O» con ondas RSS), sus iconos y sus banners están en [`brand/`](brand/README.md):
+The O-RSS logo (the "O" with RSS waves), icons and banners live in [`brand/`](brand/README.md):
 
--   `brand/svg/`: fuentes vectoriales (símbolo, icono de app, lockups y banners).
--   `brand/png/`: exportaciones PNG del icono de app (16–1024 px), símbolo y lockups.
--   `brand/windows/icon.ico` y `brand/macos/icon.icns`: iconos de aplicación.
--   `brand/favicon/`: favicon en SVG, ICO y PNG.
--   `brand/banners/`: banner para README (1600×400) y social preview de GitHub (1280×640).
+- `brand/svg/`: vector sources (symbol, app icon, lockups and banners).
+- `brand/png/`: PNG exports of the app icon (16-1024 px), symbol and lockups.
+- `brand/windows/icon.ico` and `brand/macos/icon.icns`: application icons.
+- `brand/favicon/`: favicon in SVG, ICO and PNG.
+- `brand/banners/`: README banner (1600×400) and GitHub social preview (1280×640).
 
-## Licencia
+## License
 
-GPL-3.0-or-later. Consulta [LICENSE](LICENSE) y [NOTICE](NOTICE).
+GPL-3.0-or-later (GNU General Public License v3 or later). See [LICENSE](LICENSE) and [NOTICE](NOTICE).
