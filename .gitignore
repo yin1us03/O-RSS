@@ -4,3 +4,11 @@ release/
 *.log
 .DS_Store
 *.tsbuildinfo
+
+# Local test harness and working notes
+tests/
+scripts/
+.github/
+vitest.config.ts
+plan_correcion_fallos_11_09_26.txt
+sesion_11_09_26.txt
