@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Eugenio Moreta Villar (Yin1us)
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Article, SearchArticle } from '../../shared/types'
 import { formatShortDate } from '../utils'

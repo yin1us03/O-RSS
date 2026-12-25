@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Eugenio Moreta Villar (Yin1us)
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import electron from 'vite-plugin-electron'

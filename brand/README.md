@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Eugenio Moreta Villar (Yin1us) -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
 # Brand identity — O-RSS
 
 Brand kit for **O-RSS** (version `0.1.1`): symbol, lockups, app icons, favicon and banners.
@@ -67,6 +70,12 @@ The app icons used by the project are in `resources/icon.png`, `resources/icon.i
 - **Minimum size:** 16 px for the app icon and favicon; 24 px for the standalone symbol.
 - **Don't:** deform, rotate, skew, change the arc proportions, recolor outside the palette, add shadows/outlines to the symbol, or place the dark lockup on light backgrounds (or vice versa).
 - **Banners:** `banners/o-rss-banner-readme-1600x400.png` is already embedded at the top of `README.md`. The `1280×640` banner can be uploaded as the **Social preview** in *Settings → General → Social preview* on GitHub and used on the releases page.
+
+## License and attribution
+
+The whole brand kit, like the rest of O-RSS, is licensed under **GPL-3.0-or-later**. See [`../LICENSE`](../LICENSE) and [`../NOTICE`](../NOTICE).
+
+Forks and redistributed versions may rename the app and replace the logo, provided they keep the copyright and attribution notices, display the credit "Based on O-RSS by Eugenio Moreta Villar (Yin1us)" visibly in their README and About/legal notices, and do not suggest that they are official or endorsed by the original author. The O-RSS name and logo identify the original project.
 
 ## Product usage
 

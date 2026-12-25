@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Eugenio Moreta Villar (Yin1us)
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { createHash } from 'crypto'
 import { XMLParser } from 'fast-xml-parser'
 import type { DiscoveredFeed, DiscoveryResult } from '../shared/types'

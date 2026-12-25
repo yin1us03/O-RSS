@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Eugenio Moreta Villar (Yin1us)
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { useState, type FormEvent } from 'react'
 import type { AddFeedResult, Category, DiscoveredFeed } from '../../shared/types'
 import Modal from './Modal'

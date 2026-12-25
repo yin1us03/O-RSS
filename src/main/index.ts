@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Eugenio Moreta Villar (Yin1us)
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { app, BrowserWindow, Menu, dialog, nativeTheme, shell } from 'electron'
 import fs from 'fs'
 import path from 'path'
@@ -111,12 +114,11 @@ function buildMenu(win: BrowserWindow): void {
         {
           label: 'Acerca de OpenRSS',
           click: () => {
-            const year = new Date().getFullYear()
             void dialog.showMessageBox(win, {
               type: 'info',
               title: 'Acerca de OpenRSS',
               message: `OpenRSS v${app.getVersion()}`,
-              detail: `Lector RSS de escritorio moderno y rápido.\n\nCreado con Electron, React, TypeScript y SQLite.\n\n© ${year} OpenRSS`,
+              detail: `Lector RSS de escritorio moderno y rápido.\n\nCreado con Electron, React, TypeScript y SQLite.\n\n© 2026 Eugenio Moreta Villar (Yin1us)\nLicencia: GPL-3.0-or-later`,
             })
           },
         },

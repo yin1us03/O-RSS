@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Eugenio Moreta Villar (Yin1us)
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 export function formatShortDate(value: string | null | undefined): string {
   if (!value) return ''
   const date = new Date(value)

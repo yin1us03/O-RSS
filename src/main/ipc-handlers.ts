@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Eugenio Moreta Villar (Yin1us)
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { BrowserWindow, dialog, ipcMain, Menu, nativeTheme } from 'electron'
 import type { IpcMainInvokeEvent } from 'electron'
 import fs from 'fs'

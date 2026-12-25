@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Eugenio Moreta Villar (Yin1us) -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
 ![O-RSS — Fast, private desktop RSS reader](brand/banners/o-rss-banner-readme-1600x400.png)
 
 # O-RSS
@@ -101,4 +104,20 @@ The O-RSS logo (the "O" with RSS waves), icons and banners live in [`brand/`](br
 
 ## License
 
-GPL-3.0-or-later (GNU General Public License v3 or later). See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+O-RSS is free software: you can redistribute it and/or modify it under the terms of the **GNU General Public License, version 3 or (at your option) any later version** (`GPL-3.0-or-later`). See [LICENSE](LICENSE) for the full license text.
+
+Copyright (C) 2026 Eugenio Moreta Villar (Yin1us).
+
+The license applies to the whole repository, including source code, documentation and the brand assets in `brand/`. See [NOTICE](NOTICE) for the attribution terms.
+
+### Attribution and forks
+
+Any distributed copy or modified version must preserve the copyright, license and attribution notices, make its corresponding source code available under GPL-3.0-or-later, and display this credit visibly in its README/documentation and in its About dialog or equivalent legal notices:
+
+> Based on O-RSS by Eugenio Moreta Villar (Yin1us).
+
+You may rebrand a fork (including changing the app name and logo) as long as you keep that credit and do not suggest that your version is official or endorsed by the original author. The O-RSS name and logo identify the original project.
+
+## Contributing
+
+Contributions are accepted under GPL-3.0-or-later (inbound=outbound): you keep copyright over your own changes, no CLA is required, and the original copyright and attribution notices must remain. Optional DCO sign-off (`git commit -s`) is welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
