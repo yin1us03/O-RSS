@@ -60,6 +60,7 @@ The included SVGs have text converted to outlines so they do not depend on insta
 | `favicon/favicon.ico`             | Multi-resolution ICO favicon: 16, 32 and 48 px.                                             |
 | `favicon/favicon-{16,32,48}.png`  | Transparent favicon PNGs.                                                                   |
 | `banners/`                        | `o-rss-banner-social-1280x640.png` and `o-rss-banner-readme-1600x400.png`.                  |
+| `buttons/o-rss-download-windows.svg` | README download button for the Windows x64 installer, in the O-RSS palette.              |
 
 The app icons used by the project are in `resources/icon.png`, `resources/icon.ico` and `resources/icon.icns`; the favicon served by the app is in `src/renderer/public/favicon.svg` and `favicon.ico`.
 
@@ -70,6 +71,7 @@ The app icons used by the project are in `resources/icon.png`, `resources/icon.i
 - **Minimum size:** 16 px for the app icon and favicon; 24 px for the standalone symbol.
 - **Don't:** deform, rotate, skew, change the arc proportions, recolor outside the palette, add shadows/outlines to the symbol, or place the dark lockup on light backgrounds (or vice versa).
 - **Banners:** `banners/o-rss-banner-readme-1600x400.png` is already embedded at the top of `README.md`. The `1280×640` banner can be uploaded as the **Social preview** in *Settings → General → Social preview* on GitHub and used on the releases page.
+- **Download button:** `buttons/o-rss-download-windows.svg` is embedded as a clickable button at the top of `README.md` and links directly to the latest Windows installer asset.
 
 ## License and attribution
 
@@ -81,4 +83,4 @@ Forks and redistributed versions may rename the app and replace the logo, provid
 
 - App/installer/executable icon (Windows `.ico`, macOS `.icns`) configured in `package.json`.
 - Window icon (`resources/icon.png`), sidebar mark (React component) and favicon (`src/renderer/public/`).
-- README banner and brand guide in `brand/`.
+- README banner, download button and brand guide in `brand/`.

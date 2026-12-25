@@ -1,0 +1,18 @@
+<!-- SPDX-FileCopyrightText: 2026 Eugenio Moreta Villar (Yin1us) -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 60" width="350" height="60" role="img" aria-labelledby="o-rss-download-title">
+  <title id="o-rss-download-title">Download O-RSS for Windows x64</title>
+  <defs>
+    <linearGradient id="o-rss-download-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a1a2e"/>
+      <stop offset="1" stop-color="#0f0f1a"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.5" y="2" width="347" height="56" rx="12" fill="url(#o-rss-download-bg)" stroke="#e94560" stroke-width="2.5"/>
+  <g fill="none" stroke="#e94560" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M38 15v22"/>
+    <path d="M28 29l10 10 10-10"/>
+    <path d="M25 45h26"/>
+  </g>
+  <text x="64" y="37.5" fill="#eceef5" font-family="'Segoe UI', Inter, 'Helvetica Neue', Arial, sans-serif" font-size="18.5" font-weight="700">Download for Windows <tspan fill="#e94560">x64</tspan></text>
+</svg>

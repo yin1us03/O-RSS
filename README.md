@@ -7,6 +7,8 @@
 
 A fast, modern desktop RSS reader built with Electron, React, TypeScript and SQLite.
 
+<p align="center"><a href="https://github.com/yin1us03/O-RSS/releases/latest/download/O-RSS-Setup-0.1.1.exe"><img src="brand/buttons/o-rss-download-windows.svg" alt="Download O-RSS for Windows x64" width="350" height="60"></a></p>
+
 ## Features
 
 - **RSS/Atom feed reading**: Add feeds by direct URL or automatically discover the feed from a website URL (`<link rel="alternate">`). If a site offers several feeds, you can choose which one to add.
@@ -35,10 +37,6 @@ A fast, modern desktop RSS reader built with Electron, React, TypeScript and SQL
 | `Esc`      | Close the open modal or menu               |
 
 ## Installation
-
-### Download the executable
-
-Download the Windows x64 installer from [Releases](https://github.com/yin1us03/O-RSS/releases).
 
 ### Build from source
 
