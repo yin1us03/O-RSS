@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Article, SearchArticle } from '../../shared/types'
+import { useI18n } from '../i18n'
 import { formatShortDate } from '../utils'
 import {
   BookmarkIcon,
@@ -50,6 +51,7 @@ export default function ArticleList({
   onMarkAllRead,
   onLoadMore,
 }: ArticleListProps) {
+  const { t, tc } = useI18n()
   const selectedRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -57,6 +59,10 @@ export default function ArticleList({
       selectedRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     }
   }, [selectedArticleId])
+
+  const countLabel = tc(articles.length, 'articleList.count.one', 'articleList.count.other', {
+    count: `${articles.length}${hasMore ? '+' : ''}`,
+  })
 
   return (
     <div className="w-80 h-full flex flex-col bg-app-panel border-r border-app-border shrink-0">
@@ -66,11 +72,7 @@ export default function ArticleList({
             {title}
           </h2>
           <p className="text-[11px] text-app-subtle truncate mt-0.5">
-            {loading
-              ? 'Cargando...'
-              : `${articles.length}${hasMore ? '+' : ''} artículo${articles.length === 1 ? '' : 's'}${
-                  contextLabel ? ` · ${contextLabel}` : ''
-                }`}
+            {loading ? t('articleList.loading') : `${countLabel}${contextLabel ? ` · ${contextLabel}` : ''}`}
           </p>
         </div>
         <button
@@ -78,9 +80,9 @@ export default function ArticleList({
           onClick={onMarkAllRead}
           disabled={!canMarkAllRead}
           className="text-xs font-medium text-app-muted hover:text-accent transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-app-muted shrink-0"
-          title={isSearch ? 'No disponible durante la búsqueda' : 'Marcar como leídos los artículos no leídos de esta vista'}
+          title={isSearch ? t('articleList.markAllReadDisabledTitle') : t('articleList.markAllReadTitle')}
         >
-          Leer todo
+          {t('articleList.markAllRead')}
         </button>
       </div>
 
@@ -88,7 +90,7 @@ export default function ArticleList({
         {loading ? (
           <div className="flex flex-col items-center justify-center h-full gap-2 text-app-subtle">
             <RefreshIcon className="w-6 h-6 animate-spin" />
-            <p className="text-sm">Cargando artículos...</p>
+            <p className="text-sm">{t('articleList.loadingArticles')}</p>
           </div>
         ) : articles.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full px-6 text-center text-app-subtle">
@@ -118,7 +120,7 @@ export default function ArticleList({
                   className="btn-secondary w-full inline-flex items-center justify-center gap-2"
                 >
                   {loadingMore && <RefreshIcon className="w-4 h-4 animate-spin" />}
-                  {loadingMore ? 'Cargando...' : 'Cargar más'}
+                  {loadingMore ? t('articleList.loading') : t('articleList.loadMore')}
                 </button>
               </div>
             )}
@@ -139,12 +141,13 @@ interface ArticleRowProps {
 }
 
 function ArticleRow({ article, isSelected, rowRef, onSelect, onToggleRead, onToggleFavorite }: ArticleRowProps) {
+  const { t, language } = useI18n()
   const [imageBroken, setImageBroken] = useState(false)
   const searchArticle = article as Partial<SearchArticle>
-  const title = article.title || '(Sin título)'
+  const title = article.title || t('articleList.untitled')
   const isRead = Boolean(article.is_read)
   const isFavorite = Boolean(article.is_favorite)
-  const published = formatShortDate(article.published_at)
+  const published = formatShortDate(article.published_at, language)
 
   return (
     <div
@@ -192,8 +195,12 @@ function ArticleRow({ article, isSelected, rowRef, onSelect, onToggleRead, onTog
                 className={`p-1 rounded-md hover:bg-app-border transition-colors ${
                   isRead ? 'text-app-subtle hover:text-app-text' : 'text-accent'
                 }`}
-                title={isRead ? 'Marcar como no leído' : 'Marcar como leído'}
-                aria-label={isRead ? `Marcar "${title}" como no leído` : `Marcar "${title}" como leído`}
+                title={isRead ? t('articleList.markUnread') : t('articleList.markRead')}
+                aria-label={
+                  isRead
+                    ? t('articleList.markUnreadAria', { title })
+                    : t('articleList.markReadAria', { title })
+                }
               >
                 {isRead ? <EyeOffIcon className="w-3.5 h-3.5" /> : <CheckIcon className="w-3.5 h-3.5" />}
               </button>
@@ -206,8 +213,16 @@ function ArticleRow({ article, isSelected, rowRef, onSelect, onToggleRead, onTog
                 className={`p-1 rounded-md hover:bg-app-border transition-colors ${
                   isFavorite ? 'text-accent' : 'text-app-subtle hover:text-accent'
                 }`}
-                title={isFavorite ? `Quitar "${title}" de favoritos (F)` : `Añadir "${title}" a favoritos (F)`}
-                aria-label={isFavorite ? `Quitar "${title}" de favoritos` : `Añadir "${title}" a favoritos`}
+                title={
+                  isFavorite
+                    ? t('articleList.removeFavoriteTitle', { title })
+                    : t('articleList.addFavoriteTitle', { title })
+                }
+                aria-label={
+                  isFavorite
+                    ? t('articleList.removeFavoriteAria', { title })
+                    : t('articleList.addFavoriteAria', { title })
+                }
               >
                 <StarIcon className="w-3.5 h-3.5" filled={isFavorite} />
               </button>

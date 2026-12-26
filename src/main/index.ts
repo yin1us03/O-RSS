@@ -7,7 +7,8 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import { initDatabase, closeDatabase, isDatabaseOpen, getDatabase } from './database'
 import { registerIpcHandlers } from './ipc-handlers'
-import { getSettings, updateSettings } from './repository'
+import { getMainLanguage, readInstallerLanguage, resolveStartupLanguage, setMainLanguage, t } from './locale'
+import { getSettings, getStoredLanguage, updateSettings } from './repository'
 import { refreshAllFeedsService } from './services'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -54,7 +55,7 @@ function openExternalUrl(rawUrl: string): void {
     const parsed = new URL(rawUrl)
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return
     void shell.openExternal(parsed.href).catch((err) => {
-      console.error('No se pudo abrir el enlace externo:', err)
+      console.error('Failed to open external link:', err)
     })
   } catch {
     // ignore invalid URLs
@@ -83,7 +84,7 @@ function applyTheme(isDark: boolean, options: { persist: boolean; notify: boolea
     try {
       updateSettings(getDatabase(), { theme: isDark ? 'dark' : 'light' })
     } catch (err) {
-      console.error('No se pudo guardar el tema:', err)
+      console.error('Failed to save theme:', err)
     }
   }
   for (const win of BrowserWindow.getAllWindows()) {
@@ -97,22 +98,22 @@ function buildMenu(win: BrowserWindow): void {
   const isDark = nativeTheme.shouldUseDarkColors
   const template: Electron.MenuItemConstructorOptions[] = [
     {
-      label: 'Archivo',
+      label: t('menu.file'),
       submenu: [
-        { label: 'Añadir Feed', accelerator: 'CmdOrCtrl+N', click: () => win.webContents.send('menu:addFeed') },
-        { label: 'Importar OPML', click: () => win.webContents.send('menu:importOpml') },
-        { label: 'Exportar OPML', click: () => win.webContents.send('menu:exportOpml') },
+        { label: t('menu.addFeed'), accelerator: 'CmdOrCtrl+N', click: () => win.webContents.send('menu:addFeed') },
+        { label: t('menu.importOpml'), click: () => win.webContents.send('menu:importOpml') },
+        { label: t('menu.exportOpml'), click: () => win.webContents.send('menu:exportOpml') },
         { type: 'separator' },
-        ...(isDev ? [{ label: 'Recargar', accelerator: 'CmdOrCtrl+R', role: 'reload' as const }] : []),
-        { label: 'Salir', accelerator: 'CmdOrCtrl+Q', role: 'quit' },
+        ...(isDev ? [{ label: t('menu.reload'), accelerator: 'CmdOrCtrl+R', role: 'reload' as const }] : []),
+        { label: t('menu.quit'), accelerator: 'CmdOrCtrl+Q', role: 'quit' },
       ],
     },
     {
-      label: 'Ver',
+      label: t('menu.view'),
       submenu: [
         {
           id: 'toggle-dark-mode',
-          label: 'Modo Oscuro',
+          label: t('menu.darkMode'),
           type: 'checkbox',
           checked: isDark,
           click: (menuItem) => {
@@ -120,24 +121,24 @@ function buildMenu(win: BrowserWindow): void {
           },
         },
         { type: 'separator' },
-        { label: 'Acercar', role: 'zoomIn' },
-        { label: 'Alejar', role: 'zoomOut' },
-        { label: 'Restablecer Zoom', role: 'resetZoom' },
+        { label: t('menu.zoomIn'), role: 'zoomIn' },
+        { label: t('menu.zoomOut'), role: 'zoomOut' },
+        { label: t('menu.resetZoom'), role: 'resetZoom' },
         { type: 'separator' },
-        { label: 'Alternar DevTools', accelerator: 'F12', role: 'toggleDevTools' },
+        { label: t('menu.toggleDevTools'), accelerator: 'F12', role: 'toggleDevTools' },
       ],
     },
     {
-      label: 'Ayuda',
+      label: t('menu.help'),
       submenu: [
         {
-          label: 'Acerca de O-RSS',
+          label: t('menu.about'),
           click: () => {
             void dialog.showMessageBox(win, {
               type: 'info',
-              title: 'Acerca de O-RSS',
+              title: t('about.title'),
               message: `O-RSS v${app.getVersion()}`,
-              detail: `Lector RSS de escritorio moderno y rápido.\n\nCreado con Electron, React, TypeScript y SQLite.\n\n© 2026 Eugenio Moreta Villar (Yin1us)\nLicencia: GPL-3.0-or-later`,
+              detail: t('about.detail'),
             })
           },
         },
@@ -154,7 +155,7 @@ async function runAutoRefresh(trigger: 'manual' | 'startup' | 'interval', staleM
   try {
     const result = await refreshAllFeedsService(getDatabase(), { trigger, staleMinutes })
     if (result.failed > 0) {
-      console.error(`Auto-refresh (${trigger}): ${result.failed} feed(s) fallaron.`)
+      console.error(`Auto-refresh (${trigger}): ${result.failed} feed(s) failed.`)
     }
     if (result.processed > 0) {
       for (const win of BrowserWindow.getAllWindows()) {
@@ -243,9 +244,26 @@ if (!gotSingleInstanceLock) {
     fs.mkdirSync(app.getPath('userData'), { recursive: true })
     migrateLegacyDatabase(dbPath)
     initDatabase(dbPath)
-    const settings = getSettings(getDatabase())
+    const db = getDatabase()
+    if (!getStoredLanguage(db)) {
+      const startupLanguage = resolveStartupLanguage({
+        installerLanguage: readInstallerLanguage(),
+        locale: app.getLocale(),
+      })
+      updateSettings(db, { language: startupLanguage })
+    }
+    const settings = getSettings(db)
+    setMainLanguage(settings.language)
     nativeTheme.themeSource = settings.theme
-    registerIpcHandlers()
+    registerIpcHandlers({
+      onSettingsUpdated: (updated, win) => {
+        if (updated.language !== getMainLanguage()) {
+          setMainLanguage(updated.language)
+          const target = win ?? mainWindow ?? BrowserWindow.getAllWindows()[0] ?? null
+          if (target) buildMenu(target)
+        }
+      },
+    })
     createWindow()
 
     refreshTimer = setInterval(() => {

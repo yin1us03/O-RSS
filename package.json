@@ -1,6 +1,6 @@
 {
   "name": "o-rss",
-  "version": "0.1.1",
+  "version": "1.0.0",
   "description": "O-RSS — Fast, private desktop RSS reader",
   "type": "module",
   "main": "dist/main/index.js",
@@ -61,7 +61,12 @@
       "allowToChangeInstallationDirectory": true,
       "deleteAppDataOnUninstall": false,
       "installerIcon": "resources/icon.ico",
-      "uninstallerIcon": "resources/icon.ico"
+      "uninstallerIcon": "resources/icon.ico",
+      "installerLanguages": [
+        "en_US",
+        "es_ES"
+      ],
+      "displayLanguageSelector": true
     }
   },
   "keywords": [

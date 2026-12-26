@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { OpmlImportOutcome } from '../../shared/types'
+import { useI18n } from '../i18n'
 import Modal from './Modal'
 import { AlertTriangleIcon } from './Icons'
 
@@ -11,40 +12,41 @@ interface OpmlSummaryModalProps {
 }
 
 export default function OpmlSummaryModal({ outcome, onClose }: OpmlSummaryModalProps) {
+  const { t, tc } = useI18n()
   const total = outcome.imported + outcome.duplicates + outcome.failed.length
   return (
     <Modal
-      title="Resumen de importación OPML"
+      title={t('opmlSummary.title')}
       onClose={onClose}
       maxWidthClass="max-w-xl"
       footer={
         <button type="button" onClick={onClose} className="btn-primary">
-          Cerrar
+          {t('opmlSummary.close')}
         </button>
       }
     >
       <div className="grid grid-cols-3 gap-3">
         <div className="rounded-xl border border-app-border bg-app-surface p-4">
           <p className="text-2xl font-semibold text-emerald-500">{outcome.imported}</p>
-          <p className="text-xs text-app-muted mt-1">Importados</p>
+          <p className="text-xs text-app-muted mt-1">{t('opmlSummary.imported')}</p>
         </div>
         <div className="rounded-xl border border-app-border bg-app-surface p-4">
           <p className="text-2xl font-semibold text-amber-500">{outcome.duplicates}</p>
-          <p className="text-xs text-app-muted mt-1">Duplicados</p>
+          <p className="text-xs text-app-muted mt-1">{t('opmlSummary.duplicates')}</p>
         </div>
         <div className="rounded-xl border border-app-border bg-app-surface p-4">
           <p className="text-2xl font-semibold text-red-500">{outcome.failed.length}</p>
-          <p className="text-xs text-app-muted mt-1">Fallidos</p>
+          <p className="text-xs text-app-muted mt-1">{t('opmlSummary.failed')}</p>
         </div>
       </div>
 
-      {total === 0 && (
-        <p className="text-sm text-app-muted mt-4">El archivo OPML no contenía feeds para importar.</p>
-      )}
+      {total === 0 && <p className="text-sm text-app-muted mt-4">{t('opmlSummary.empty')}</p>}
 
       {outcome.duplicates > 0 && (
         <p className="text-sm text-app-muted mt-4">
-          Se omitieron {outcome.duplicates} feed(s) porque ya estaban suscritos.
+          {tc(outcome.duplicates, 'opmlSummary.skipped.one', 'opmlSummary.skipped.other', {
+            count: outcome.duplicates,
+          })}
         </p>
       )}
 
@@ -52,7 +54,7 @@ export default function OpmlSummaryModal({ outcome, onClose }: OpmlSummaryModalP
         <div className="mt-5">
           <h3 className="text-sm font-semibold text-app-text flex items-center gap-2 mb-2">
             <AlertTriangleIcon className="w-4 h-4 text-amber-500" />
-            Feeds que no se pudieron importar
+            {t('opmlSummary.failedHeading')}
           </h3>
           <ul className="space-y-2 max-h-60 overflow-y-auto pr-1">
             {outcome.failed.map((failure, index) => (

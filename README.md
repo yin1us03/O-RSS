@@ -7,7 +7,7 @@
 
 A fast, modern desktop RSS reader built with Electron, React, TypeScript and SQLite.
 
-<p align="center"><a href="https://github.com/yin1us03/O-RSS/releases/latest/download/O-RSS-Setup-0.1.1.exe"><img src="brand/buttons/o-rss-download-windows.svg" alt="Download O-RSS for Windows x64" width="350" height="60"></a></p>
+<p align="center"><a href="https://github.com/yin1us03/O-RSS/releases/latest/download/O-RSS-Setup-1.0.0.exe"><img src="brand/buttons/o-rss-download-windows.svg" alt="Download O-RSS for Windows x64" width="350" height="60"></a></p>
 
 ## Features
 
@@ -21,6 +21,7 @@ A fast, modern desktop RSS reader built with Electron, React, TypeScript and SQL
 - **Read/unread, favorites and save for later**: From the article list or from the reader.
 - **Keyboard shortcuts**: `J`/`K` to navigate, `M` for read/unread, `F` for favorites, `?` to view help.
 - **Light and dark themes**: Dark by default; switch from the sidebar or the View menu. Your preference is saved.
+- **English and Spanish**: The Windows installer lets you choose between English and Spanish. The interface, dates, native menu, messages and About dialog follow the selected language, and you can switch language at any time from the sidebar. Your preference is saved.
 - **Automatic updates**: On startup, stale feeds (older than 30 minutes) are refreshed and this repeats every 30 minutes in the background. You can also refresh manually with the refresh button.
 - **OPML import/export**: Import feeds from other readers (with a summary of imported, duplicate and failed feeds) and export your subscriptions.
 - **Local SQLite database**: Everything is stored locally, with no accounts or servers. Schema migrations run automatically after a backup is created.
@@ -37,6 +38,10 @@ A fast, modern desktop RSS reader built with Electron, React, TypeScript and SQL
 | `Esc`      | Close the open modal or menu               |
 
 ## Installation
+
+### Windows installer
+
+The download button at the top points directly to the latest Windows x64 installer (`O-RSS-Setup-1.0.0.exe`), a standalone NSIS package that installs O-RSS for the current user. During installation you can choose between **English** and **Spanish**. On first launch, O-RSS uses the language chosen in the installer; you can change it later from the language selector at the bottom of the sidebar.
 
 ### Build from source
 

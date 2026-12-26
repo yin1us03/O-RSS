@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Eugenio Moreta Villar (Yin1us)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { useI18n } from '../i18n'
 import Modal from './Modal'
 
 interface ConfirmModalProps {
@@ -16,12 +17,13 @@ interface ConfirmModalProps {
 export default function ConfirmModal({
   title,
   message,
-  confirmLabel = 'Confirmar',
-  cancelLabel = 'Cancelar',
+  confirmLabel,
+  cancelLabel,
   danger = false,
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
+  const { t } = useI18n()
   return (
     <Modal
       title={title}
@@ -31,7 +33,7 @@ export default function ConfirmModal({
       footer={
         <>
           <button type="button" onClick={onCancel} className="btn-secondary">
-            {cancelLabel}
+            {cancelLabel ?? t('confirm.defaultCancel')}
           </button>
           <button
             type="button"
@@ -42,7 +44,7 @@ export default function ConfirmModal({
                 : 'btn-primary'
             }
           >
-            {confirmLabel}
+            {confirmLabel ?? t('confirm.defaultConfirm')}
           </button>
         </>
       }

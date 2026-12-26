@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import DOMPurify from 'dompurify'
 import type { Article } from '../../shared/types'
+import { useI18n } from '../i18n'
 import { formatLongDate } from '../utils'
 import {
   BookmarkIcon,
@@ -79,6 +80,7 @@ export default function ArticleViewer({
   onFontIncrease,
   onCopyLink,
 }: ArticleViewerProps) {
+  const { t, language } = useI18n()
   const htmlSource = article?.content_html ?? ''
   const sanitizedHtml = useMemo(() => {
     if (!htmlSource) return ''
@@ -159,8 +161,8 @@ export default function ArticleViewer({
     return (
       <div className="flex-1 min-w-0 h-full flex flex-col items-center justify-center bg-app-bg text-app-subtle px-6 text-center">
         <FileTextIcon className="w-16 h-16 mb-4 opacity-30" />
-        <p className="text-base font-medium text-app-muted">Selecciona un artículo</p>
-        <p className="text-sm mt-1">Usa J/K para navegar, M para leído y F para favoritos</p>
+        <p className="text-base font-medium text-app-muted">{t('viewer.selectArticle')}</p>
+        <p className="text-sm mt-1">{t('viewer.emptyHint')}</p>
       </div>
     )
   }
@@ -188,8 +190,8 @@ export default function ArticleViewer({
             type="button"
             onClick={() => onToggleRead(article)}
             className={`btn-icon ${isRead ? 'text-app-muted hover:text-app-text' : 'text-accent hover:text-accent-hover'}`}
-            title={isRead ? 'Marcar como no leído (M)' : 'Marcar como leído (M)'}
-            aria-label={isRead ? 'Marcar como no leído' : 'Marcar como leído'}
+            title={isRead ? t('viewer.markUnreadTitle') : t('viewer.markReadTitle')}
+            aria-label={isRead ? t('viewer.markUnreadAria') : t('viewer.markReadAria')}
           >
             {isRead ? <EyeOffIcon className="w-[18px] h-[18px]" /> : <CheckIcon className="w-[18px] h-[18px]" />}
           </button>
@@ -197,8 +199,8 @@ export default function ArticleViewer({
             type="button"
             onClick={() => onToggleFavorite(article)}
             className={`btn-icon ${isFavorite ? 'text-accent hover:text-accent-hover' : 'text-app-muted hover:text-accent'}`}
-            title={isFavorite ? 'Quitar de favoritos (F)' : 'Añadir a favoritos (F)'}
-            aria-label={isFavorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
+            title={isFavorite ? t('viewer.removeFavoriteTitle') : t('viewer.addFavoriteTitle')}
+            aria-label={isFavorite ? t('viewer.removeFavoriteAria') : t('viewer.addFavoriteAria')}
           >
             <StarIcon className="w-[18px] h-[18px]" filled={isFavorite} />
           </button>
@@ -206,8 +208,8 @@ export default function ArticleViewer({
             type="button"
             onClick={() => onToggleSaved(article)}
             className={`btn-icon ${isSaved ? 'text-accent hover:text-accent-hover' : 'text-app-muted hover:text-accent'}`}
-            title={isSaved ? 'Quitar de leer más tarde' : 'Guardar para leer más tarde'}
-            aria-label={isSaved ? 'Quitar de leer más tarde' : 'Guardar para leer más tarde'}
+            title={isSaved ? t('viewer.removeSavedTitle') : t('viewer.saveForLaterTitle')}
+            aria-label={isSaved ? t('viewer.removeSavedAria') : t('viewer.saveForLaterAria')}
           >
             <BookmarkIcon className="w-[18px] h-[18px]" filled={isSaved} />
           </button>
@@ -219,8 +221,8 @@ export default function ArticleViewer({
             onClick={onFontDecrease}
             disabled={fontSize <= minFontSize}
             className="px-1.5 py-1 rounded-md text-xs font-semibold text-app-muted hover:text-app-text hover:bg-app-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            title="Reducir tamaño de letra"
-            aria-label="Reducir tamaño de letra"
+            title={t('viewer.decreaseFontTitle')}
+            aria-label={t('viewer.decreaseFontTitle')}
           >
             A−
           </button>
@@ -229,8 +231,8 @@ export default function ArticleViewer({
             onClick={onFontIncrease}
             disabled={fontSize >= maxFontSize}
             className="px-1.5 py-1 rounded-md text-xs font-semibold text-app-muted hover:text-app-text hover:bg-app-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            title="Aumentar tamaño de letra"
-            aria-label="Aumentar tamaño de letra"
+            title={t('viewer.increaseFontTitle')}
+            aria-label={t('viewer.increaseFontTitle')}
           >
             A+
           </button>
@@ -242,8 +244,8 @@ export default function ArticleViewer({
                 type="button"
                 onClick={() => onCopyLink(article)}
                 className="btn-icon text-app-muted hover:text-app-text"
-                title="Copiar enlace"
-                aria-label="Copiar enlace del artículo"
+                title={t('viewer.copyLinkTitle')}
+                aria-label={t('viewer.copyLinkAria')}
               >
                 <CopyIcon className="w-[18px] h-[18px]" />
               </button>
@@ -252,8 +254,8 @@ export default function ArticleViewer({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn-icon text-app-muted hover:text-accent inline-flex"
-                title="Abrir en el navegador"
-                aria-label="Abrir artículo en el navegador"
+                title={t('viewer.openInBrowserTitle')}
+                aria-label={t('viewer.openInBrowserAria')}
               >
                 <ExternalLinkIcon className="w-[18px] h-[18px]" />
               </a>
@@ -267,7 +269,7 @@ export default function ArticleViewer({
           <h1 className="text-2xl font-bold text-app-text leading-tight mb-2">{article.title}</h1>
           {article.published_at && (
             <p className="text-xs text-app-subtle mb-5">
-              {formatLongDate(article.published_at)}
+              {formatLongDate(article.published_at, language)}
               {article.author ? ` · ${article.author}` : ''}
             </p>
           )}
@@ -303,7 +305,7 @@ export default function ArticleViewer({
             </p>
           ) : (
             <div className="rounded-xl border border-app-border bg-app-surface p-5 text-sm text-app-muted">
-              Este artículo no tiene contenido guardado.
+              {t('viewer.noContent')}
               {article.url && (
                 <>
                   {' '}
@@ -313,7 +315,7 @@ export default function ArticleViewer({
                     rel="noopener noreferrer"
                     className="text-accent hover:text-accent-hover underline underline-offset-2"
                   >
-                    Abrir en el navegador
+                    {t('viewer.openInBrowserLink')}
                   </a>
                 </>
               )}

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Eugenio Moreta Villar (Yin1us)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { Language } from './i18n'
+
 export type ViewFilter = 'all' | 'unread' | 'favorites' | 'saved'
 export type ThemePreference = 'dark' | 'light'
 
@@ -90,6 +92,7 @@ export interface SearchOptions {
 export interface AppSettings {
   theme: ThemePreference
   fontSize: number
+  language: Language
 }
 
 export interface DiscoveredFeed {

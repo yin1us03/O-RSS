@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { useEffect, useMemo, useState } from 'react'
+import type { TranslationKey } from '../../shared/i18n'
+import type { Language } from '../../shared/i18n'
 import type { Category, Feed, UnreadCount, ViewFilter } from '../../shared/types'
+import { useI18n } from '../i18n'
 import {
   BookmarkIcon,
   EyeIcon,
@@ -43,14 +46,20 @@ interface SidebarProps {
   onManageCategories: () => void
   onToggleTheme: () => void
   onShowShortcuts: () => void
+  onChangeLanguage?: (language: Language) => void
 }
 
-const NAV_ITEMS: { filter: ViewFilter; label: string; icon: typeof ListIcon }[] = [
-  { filter: 'all', label: 'Todos los artículos', icon: ListIcon },
-  { filter: 'unread', label: 'No leídos', icon: EyeIcon },
-  { filter: 'favorites', label: 'Favoritos', icon: StarIcon },
-  { filter: 'saved', label: 'Leer más tarde', icon: BookmarkIcon },
+const NAV_ITEMS: { filter: ViewFilter; labelKey: TranslationKey; icon: typeof ListIcon }[] = [
+  { filter: 'all', labelKey: 'sidebar.nav.all', icon: ListIcon },
+  { filter: 'unread', labelKey: 'sidebar.nav.unread', icon: EyeIcon },
+  { filter: 'favorites', labelKey: 'sidebar.nav.favorites', icon: StarIcon },
+  { filter: 'saved', labelKey: 'sidebar.nav.saved', icon: BookmarkIcon },
 ]
+
+const LANGUAGE_NAMES: Record<Language, string> = {
+  en: 'English',
+  es: 'Español',
+}
 
 export default function Sidebar({
   feeds,
@@ -71,7 +80,9 @@ export default function Sidebar({
   onManageCategories,
   onToggleTheme,
   onShowShortcuts,
+  onChangeLanguage,
 }: SidebarProps) {
+  const { t, language } = useI18n()
   const [menuOpenId, setMenuOpenId] = useState<number | null>(null)
   const searchActive = searchQuery.trim().length > 0
 
@@ -138,11 +149,11 @@ export default function Sidebar({
           <SearchIcon className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-app-subtle pointer-events-none" />
           <input
             type="text"
-            placeholder="Buscar artículos..."
+            placeholder={t('sidebar.searchPlaceholder')}
             value={searchQuery}
             onChange={(event) => onSearch(event.target.value)}
             className="input-field !pl-8 !pr-8 !py-1.5 text-sm"
-            aria-label="Buscar en todos los artículos"
+            aria-label={t('sidebar.searchAria')}
             spellCheck={false}
           />
           {searchQuery.length > 0 && (
@@ -150,16 +161,14 @@ export default function Sidebar({
               type="button"
               onClick={() => onSearch('')}
               className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-app-subtle hover:text-app-text transition-colors"
-              aria-label="Limpiar búsqueda"
-              title="Limpiar búsqueda"
+              aria-label={t('sidebar.clearSearch')}
+              title={t('sidebar.clearSearch')}
             >
               <XIcon className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
-        {searchActive && (
-          <p className="text-[11px] text-app-subtle mt-1.5">Buscando en todos los feeds</p>
-        )}
+        {searchActive && <p className="text-[11px] text-app-subtle mt-1.5">{t('sidebar.searchingAll')}</p>}
       </div>
 
       <nav className="px-2 py-2 space-y-0.5">
@@ -174,7 +183,7 @@ export default function Sidebar({
               className={`feed-item w-full ${active ? 'active' : ''}`}
             >
               <Icon className="w-4 h-4 shrink-0" />
-              <span className="flex-1 text-left truncate">{item.label}</span>
+              <span className="flex-1 text-left truncate">{t(item.labelKey)}</span>
               {item.filter === 'unread' && totalUnread > 0 && (
                 <span className="text-[11px] leading-none bg-accent/20 text-accent px-1.5 py-1 rounded-full font-medium shrink-0">
                   {totalUnread > 999 ? '999+' : totalUnread}
@@ -186,14 +195,14 @@ export default function Sidebar({
       </nav>
 
       <div className="px-3 py-2 mt-1 flex items-center justify-between border-t border-app-border">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-app-subtle">Feeds</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-app-subtle">{t('sidebar.feeds')}</h2>
         <div className="flex items-center gap-0.5">
           <button
             type="button"
             onClick={onManageCategories}
             className="btn-icon text-app-muted hover:text-app-text"
-            title="Gestionar categorías"
-            aria-label="Gestionar categorías"
+            title={t('sidebar.manageCategories')}
+            aria-label={t('sidebar.manageCategories')}
           >
             <FolderPlusIcon className="w-4 h-4" />
           </button>
@@ -202,8 +211,8 @@ export default function Sidebar({
             onClick={onRefreshAll}
             disabled={isRefreshing || feeds.length === 0}
             className="btn-icon text-app-muted hover:text-app-text"
-            title="Actualizar todos los feeds"
-            aria-label="Actualizar todos los feeds"
+            title={t('sidebar.refreshAll')}
+            aria-label={t('sidebar.refreshAll')}
           >
             <RefreshIcon className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
           </button>
@@ -211,8 +220,8 @@ export default function Sidebar({
             type="button"
             onClick={onAddFeed}
             className="btn-icon text-app-muted hover:text-app-text"
-            title="Añadir feed (Ctrl+N)"
-            aria-label="Añadir feed"
+            title={t('sidebar.addFeedTitle')}
+            aria-label={t('sidebar.addFeed')}
           >
             <PlusIcon className="w-4 h-4" />
           </button>
@@ -223,13 +232,13 @@ export default function Sidebar({
         {feeds.length === 0 ? (
           <div className="px-3 py-8 text-center">
             <RssIcon className="w-8 h-8 mx-auto text-app-subtle opacity-50 mb-2" />
-            <p className="text-sm text-app-muted">No tienes feeds todavía</p>
+            <p className="text-sm text-app-muted">{t('sidebar.emptyFeeds')}</p>
             <button
               type="button"
               onClick={onAddFeed}
               className="mt-3 text-xs font-medium text-accent hover:text-accent-hover transition-colors"
             >
-              Añadir tu primer feed
+              {t('sidebar.addFirstFeed')}
             </button>
           </div>
         ) : (
@@ -263,7 +272,7 @@ export default function Sidebar({
               <div>
                 {groupedFeeds.groups.length > 0 && (
                   <div className="px-3 py-1.5 mt-2 text-[11px] font-semibold text-app-subtle uppercase tracking-wider">
-                    Sin categoría
+                    {t('sidebar.uncategorized')}
                   </div>
                 )}
                 {groupedFeeds.uncategorized.map((feed) => (
@@ -288,26 +297,48 @@ export default function Sidebar({
         )}
       </div>
 
-      <div className="px-2 py-2 border-t border-app-border flex items-center gap-1">
-        <button
-          type="button"
-          onClick={onShowShortcuts}
-          className="btn-icon text-app-muted hover:text-app-text"
-          title="Atajos de teclado (?)"
-          aria-label="Atajos de teclado"
-        >
-          <KeyboardIcon className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          className="btn-icon text-app-muted hover:text-app-text"
-          title={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-          aria-label={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-        >
-          {isDark ? <SunIcon className="w-4 h-4" /> : <MoonIcon className="w-4 h-4" />}
-        </button>
-        <span className="ml-auto text-[11px] text-app-subtle pr-1">O-RSS</span>
+      <div className="px-2 py-2 border-t border-app-border">
+        <div className="flex items-center justify-between gap-2 px-1 pb-2">
+          <label htmlFor="language-select" className="text-[11px] text-app-subtle">
+            {t('sidebar.language')}
+          </label>
+          <select
+            id="language-select"
+            value={language}
+            onChange={(event) => onChangeLanguage?.(event.target.value as Language)}
+            disabled={!onChangeLanguage}
+            aria-label={t('sidebar.changeLanguage')}
+            title={t('sidebar.changeLanguage')}
+            className="bg-app-surface border border-app-border rounded-md px-1.5 py-1 text-xs text-app-text outline-none focus:border-accent/60 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {(['es', 'en'] as const).map((code) => (
+              <option key={code} value={code}>
+                {LANGUAGE_NAMES[code]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onShowShortcuts}
+            className="btn-icon text-app-muted hover:text-app-text"
+            title={t('sidebar.shortcutsTitle')}
+            aria-label={t('sidebar.shortcuts')}
+          >
+            <KeyboardIcon className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="btn-icon text-app-muted hover:text-app-text"
+            title={isDark ? t('sidebar.themeToLight') : t('sidebar.themeToDark')}
+            aria-label={isDark ? t('sidebar.themeToLight') : t('sidebar.themeToDark')}
+          >
+            {isDark ? <SunIcon className="w-4 h-4" /> : <MoonIcon className="w-4 h-4" />}
+          </button>
+          <span className="ml-auto text-[11px] text-app-subtle pr-1">O-RSS</span>
+        </div>
       </div>
     </aside>
   )
@@ -334,6 +365,7 @@ function FeedRow({
   onEdit,
   onDelete,
 }: FeedRowProps) {
+  const { t } = useI18n()
   const label = feed.title || feed.url
   return (
     <div className="relative group" data-feed-menu={feed.id}>
@@ -383,8 +415,8 @@ function FeedRow({
         className={`absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded-md text-app-muted hover:text-app-text hover:bg-app-border transition-opacity ${
           menuOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
         }`}
-        aria-label={`Opciones de ${label}`}
-        title="Opciones del feed"
+        aria-label={t('sidebar.feedOptions', { title: label })}
+        title={t('sidebar.feedOptionsTitle')}
       >
         <MoreIcon className="w-4 h-4" />
       </button>
@@ -404,7 +436,7 @@ function FeedRow({
             className="w-full flex items-center gap-2 px-3 py-2 text-left text-sm text-app-text hover:bg-app-hover transition-colors"
           >
             <PencilIcon className="w-4 h-4 text-app-muted" />
-            Renombrar / categoría
+            {t('sidebar.renameCategory')}
           </button>
           <button
             type="button"
@@ -416,7 +448,7 @@ function FeedRow({
             className="w-full flex items-center gap-2 px-3 py-2 text-left text-sm text-red-500 hover:bg-red-500/10 transition-colors"
           >
             <TrashIcon className="w-4 h-4" />
-            Eliminar feed
+            {t('sidebar.deleteFeed')}
           </button>
         </div>
       )}

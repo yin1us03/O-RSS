@@ -3,6 +3,7 @@
 
 import { useState, type FormEvent } from 'react'
 import type { Category } from '../../shared/types'
+import { useI18n } from '../i18n'
 import type { ConfirmOptions } from '../types'
 import Modal from './Modal'
 import { AlertCircleIcon, CheckIcon, FolderIcon, PencilIcon, PlusIcon, TrashIcon, XIcon } from './Icons'
@@ -20,6 +21,7 @@ export default function CategoryManagerModal({
   onRefresh,
   confirm,
 }: CategoryManagerModalProps) {
+  const { t } = useI18n()
   const [newName, setNewName] = useState('')
   const [creating, setCreating] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -32,7 +34,7 @@ export default function CategoryManagerModal({
     if (creating || busy) return
     const name = newName.trim()
     if (!name) {
-      setError('Escribe un nombre para la nueva categoría.')
+      setError(t('categories.errorEmptyNew'))
       return
     }
     setCreating(true)
@@ -46,7 +48,7 @@ export default function CategoryManagerModal({
       setNewName('')
       await onRefresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo crear la categoría.')
+      setError(err instanceof Error ? err.message : t('categories.errorCreateFailed'))
     } finally {
       setCreating(false)
     }
@@ -68,7 +70,7 @@ export default function CategoryManagerModal({
     if (busy) return
     const name = editName.trim()
     if (!name) {
-      setError('El nombre de la categoría no puede estar vacío.')
+      setError(t('categories.errorEmptyRename'))
       return
     }
     if (name === category.name) {
@@ -87,7 +89,7 @@ export default function CategoryManagerModal({
       setEditName('')
       await onRefresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo renombrar la categoría.')
+      setError(err instanceof Error ? err.message : t('categories.errorRenameFailed'))
     } finally {
       setBusy(false)
     }
@@ -96,9 +98,9 @@ export default function CategoryManagerModal({
   const handleDelete = async (category: Category) => {
     if (busy) return
     const accepted = await confirm({
-      title: 'Eliminar categoría',
-      message: `¿Eliminar la categoría "${category.name}"?\n\nLos feeds que la usan se conservarán, pero quedarán sin categoría.`,
-      confirmLabel: 'Eliminar categoría',
+      title: t('categories.confirmDeleteTitle'),
+      message: t('categories.confirmDeleteMessage', { name: category.name }),
+      confirmLabel: t('categories.confirmDeleteLabel'),
       danger: true,
     })
     if (!accepted) return
@@ -116,7 +118,7 @@ export default function CategoryManagerModal({
       }
       await onRefresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo eliminar la categoría.')
+      setError(err instanceof Error ? err.message : t('categories.errorDeleteFailed'))
     } finally {
       setBusy(false)
     }
@@ -124,12 +126,12 @@ export default function CategoryManagerModal({
 
   return (
     <Modal
-      title="Gestionar categorías"
+      title={t('categories.title')}
       onClose={onClose}
       closeDisabled={busy || creating}
       footer={
         <button type="button" className="btn-primary" onClick={onClose} disabled={busy || creating}>
-          Cerrar
+          {t('categories.close')}
         </button>
       }
     >
@@ -139,7 +141,7 @@ export default function CategoryManagerModal({
             type="text"
             value={newName}
             onChange={(event) => setNewName(event.target.value)}
-            placeholder="Nueva categoría..."
+            placeholder={t('categories.newPlaceholder')}
             className="input-field flex-1"
             maxLength={60}
             disabled={creating || busy}
@@ -147,7 +149,7 @@ export default function CategoryManagerModal({
           />
           <button type="submit" className="btn-primary inline-flex items-center gap-1.5 shrink-0" disabled={creating || busy}>
             <PlusIcon className="w-4 h-4" />
-            {creating ? 'Creando...' : 'Crear'}
+            {creating ? t('categories.creating') : t('categories.create')}
           </button>
         </form>
 
@@ -164,8 +166,8 @@ export default function CategoryManagerModal({
         {categories.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-8 text-app-subtle">
             <FolderIcon className="w-8 h-8 mb-2 opacity-60" />
-            <p className="text-sm">Todavía no hay categorías</p>
-            <p className="text-xs mt-1">Crea una arriba para organizar tus feeds.</p>
+            <p className="text-sm">{t('categories.emptyTitle')}</p>
+            <p className="text-xs mt-1">{t('categories.emptyHint')}</p>
           </div>
         ) : (
           <ul className="space-y-1.5">
@@ -199,8 +201,8 @@ export default function CategoryManagerModal({
                         className="btn-icon text-emerald-500"
                         onClick={() => void saveRename(category)}
                         disabled={busy}
-                        title="Guardar nombre"
-                        aria-label="Guardar nombre"
+                        title={t('categories.saveName')}
+                        aria-label={t('categories.saveName')}
                       >
                         <CheckIcon className="w-4 h-4" />
                       </button>
@@ -209,8 +211,8 @@ export default function CategoryManagerModal({
                         className="btn-icon text-app-muted"
                         onClick={cancelRename}
                         disabled={busy}
-                        title="Cancelar"
-                        aria-label="Cancelar edición"
+                        title={t('categories.cancelEditTitle')}
+                        aria-label={t('categories.cancelEditAria')}
                       >
                         <XIcon className="w-4 h-4" />
                       </button>
@@ -223,8 +225,8 @@ export default function CategoryManagerModal({
                         className="btn-icon text-app-muted"
                         onClick={() => startRename(category)}
                         disabled={busy}
-                        title="Renombrar categoría"
-                        aria-label={`Renombrar ${category.name}`}
+                        title={t('categories.renameTitle')}
+                        aria-label={t('categories.renameAria', { name: category.name })}
                       >
                         <PencilIcon className="w-4 h-4" />
                       </button>
@@ -233,8 +235,8 @@ export default function CategoryManagerModal({
                         className="btn-icon text-app-muted hover:text-red-500"
                         onClick={() => void handleDelete(category)}
                         disabled={busy}
-                        title="Eliminar categoría"
-                        aria-label={`Eliminar ${category.name}`}
+                        title={t('categories.deleteTitle')}
+                        aria-label={t('categories.deleteAria', { name: category.name })}
                       >
                         <TrashIcon className="w-4 h-4" />
                       </button>

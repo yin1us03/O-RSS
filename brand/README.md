@@ -3,7 +3,7 @@
 
 # Brand identity — O-RSS
 
-Brand kit for **O-RSS** (version `0.1.1`): symbol, lockups, app icons, favicon and banners.
+Brand kit for **O-RSS** (version `1.0.0`): symbol, lockups, app icons, favicon and banners.
 
 ## Concept
 

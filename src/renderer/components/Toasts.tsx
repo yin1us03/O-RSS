@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Eugenio Moreta Villar (Yin1us)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { useI18n } from '../i18n'
 import type { ToastMessage } from '../types'
 import { AlertCircleIcon, CheckCircleIcon, InfoIcon, XIcon } from './Icons'
 
@@ -16,6 +17,7 @@ const STYLES: Record<ToastMessage['type'], { border: string; icon: string }> = {
 }
 
 export default function Toasts({ toasts, onDismiss }: ToastsProps) {
+  const { t } = useI18n()
   if (toasts.length === 0) return null
   return (
     <div className="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 w-[min(24rem,calc(100vw-2rem))] pointer-events-none">
@@ -37,7 +39,7 @@ export default function Toasts({ toasts, onDismiss }: ToastsProps) {
               type="button"
               onClick={() => onDismiss(toast.id)}
               className="shrink-0 text-app-subtle hover:text-app-text transition-colors"
-              aria-label="Cerrar notificación"
+              aria-label={t('toasts.dismiss')}
             >
               <XIcon className="w-3.5 h-3.5" />
             </button>

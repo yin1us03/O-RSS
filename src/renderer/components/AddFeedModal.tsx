@@ -3,6 +3,7 @@
 
 import { useState, type FormEvent } from 'react'
 import type { AddFeedResult, Category, DiscoveredFeed } from '../../shared/types'
+import { useI18n } from '../i18n'
 import Modal from './Modal'
 import { AlertCircleIcon, PlusIcon, RefreshIcon } from './Icons'
 
@@ -13,6 +14,7 @@ interface AddFeedModalProps {
 }
 
 export default function AddFeedModal({ categories, onClose, onAdded }: AddFeedModalProps) {
+  const { t } = useI18n()
   const [url, setUrl] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [candidates, setCandidates] = useState<DiscoveredFeed[] | null>(null)
@@ -37,7 +39,7 @@ export default function AddFeedModal({ categories, onClose, onAdded }: AddFeedMo
       }
       await onAdded(result.data)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo añadir el feed.')
+      setError(err instanceof Error ? err.message : t('addFeed.errorAddFailed'))
       setLoading(false)
       setPendingUrl(null)
     }
@@ -48,7 +50,7 @@ export default function AddFeedModal({ categories, onClose, onAdded }: AddFeedMo
     if (loading) return
     const trimmed = url.trim()
     if (!trimmed) {
-      setError('Introduce la URL de un feed o de una página web.')
+      setError(t('addFeed.errorEmptyUrl'))
       return
     }
     setLoading(true)
@@ -74,14 +76,14 @@ export default function AddFeedModal({ categories, onClose, onAdded }: AddFeedMo
       setCandidates(list)
       setLoading(false)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo buscar el feed.')
+      setError(err instanceof Error ? err.message : t('addFeed.errorDiscoverFailed'))
       setLoading(false)
     }
   }
 
   return (
     <Modal
-      title="Añadir feed"
+      title={t('addFeed.title')}
       onClose={onClose}
       closeDisabled={loading}
       footer={
@@ -96,19 +98,19 @@ export default function AddFeedModal({ categories, onClose, onAdded }: AddFeedMo
                 setError(null)
               }}
             >
-              Volver
+              {t('addFeed.back')}
             </button>
             <button type="button" className="btn-secondary" disabled={loading} onClick={onClose}>
-              Cancelar
+              {t('addFeed.cancel')}
             </button>
           </>
         ) : (
           <>
             <button type="button" className="btn-secondary" disabled={loading} onClick={onClose}>
-              Cancelar
+              {t('addFeed.cancel')}
             </button>
             <button type="submit" form="add-feed-form" className="btn-primary" disabled={loading}>
-              {loading ? 'Buscando...' : 'Buscar y añadir'}
+              {loading ? t('addFeed.searching') : t('addFeed.findAndAdd')}
             </button>
           </>
         )
@@ -117,28 +119,26 @@ export default function AddFeedModal({ categories, onClose, onAdded }: AddFeedMo
       <form id="add-feed-form" onSubmit={handleDiscover} className="space-y-4">
         <div>
           <label htmlFor="add-feed-url" className="block text-sm font-medium text-app-text mb-1.5">
-            URL del feed o de la web
+            {t('addFeed.urlLabel')}
           </label>
           <input
             id="add-feed-url"
             type="text"
             value={url}
             onChange={(event) => setUrl(event.target.value)}
-            placeholder="https://ejemplo.com o https://ejemplo.com/feed.xml"
+            placeholder={t('addFeed.urlPlaceholder')}
             className="input-field"
             autoFocus
             disabled={loading}
             autoComplete="off"
             spellCheck={false}
           />
-          <p className="text-xs text-app-subtle mt-1.5">
-            Si pegas la dirección de una web, se buscarán automáticamente sus feeds RSS o Atom.
-          </p>
+          <p className="text-xs text-app-subtle mt-1.5">{t('addFeed.urlHelp')}</p>
         </div>
 
         <div>
           <label htmlFor="add-feed-category" className="block text-sm font-medium text-app-text mb-1.5">
-            Categoría
+            {t('addFeed.categoryLabel')}
           </label>
           <select
             id="add-feed-category"
@@ -147,7 +147,7 @@ export default function AddFeedModal({ categories, onClose, onAdded }: AddFeedMo
             className="input-field"
             disabled={loading}
           >
-            <option value="">Sin categoría</option>
+            <option value="">{t('addFeed.noCategory')}</option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.name}
@@ -169,15 +169,13 @@ export default function AddFeedModal({ categories, onClose, onAdded }: AddFeedMo
         {loading && (
           <div className="flex items-center gap-2 text-sm text-app-muted">
             <RefreshIcon className="w-4 h-4 animate-spin" />
-            <span>{pendingUrl ? 'Añadiendo feed...' : 'Buscando feeds en la URL...'}</span>
+            <span>{pendingUrl ? t('addFeed.addingFeed') : t('addFeed.searchingFeeds')}</span>
           </div>
         )}
 
         {candidates && (
           <div>
-            <p className="text-sm font-medium text-app-text mb-2">
-              Se encontraron varios feeds en esa página. Elige cuál añadir:
-            </p>
+            <p className="text-sm font-medium text-app-text mb-2">{t('addFeed.multipleFound')}</p>
             <div className="space-y-1.5">
               {candidates.map((candidate) => {
                 const isPending = pendingUrl === candidate.url

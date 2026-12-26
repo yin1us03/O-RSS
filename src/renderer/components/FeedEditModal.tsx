@@ -3,6 +3,7 @@
 
 import { useState, type FormEvent } from 'react'
 import type { Category, Feed } from '../../shared/types'
+import { useI18n } from '../i18n'
 import Modal from './Modal'
 import { AlertCircleIcon, TrashIcon } from './Icons'
 
@@ -15,6 +16,7 @@ interface FeedEditModalProps {
 }
 
 export default function FeedEditModal({ feed, categories, onClose, onSaved, onDelete }: FeedEditModalProps) {
+  const { t } = useI18n()
   const [title, setTitle] = useState(feed.title)
   const [categoryId, setCategoryId] = useState(feed.category_id !== null ? String(feed.category_id) : '')
   const [saving, setSaving] = useState(false)
@@ -25,7 +27,7 @@ export default function FeedEditModal({ feed, categories, onClose, onSaved, onDe
     if (saving) return
     const trimmed = title.trim()
     if (!trimmed) {
-      setError('El título del feed no puede estar vacío.')
+      setError(t('feedEdit.errorEmptyTitle'))
       return
     }
     setSaving(true)
@@ -42,14 +44,14 @@ export default function FeedEditModal({ feed, categories, onClose, onSaved, onDe
       }
       await onSaved(result.data)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo actualizar el feed.')
+      setError(err instanceof Error ? err.message : t('feedEdit.errorSaveFailed'))
       setSaving(false)
     }
   }
 
   return (
     <Modal
-      title="Editar feed"
+      title={t('feedEdit.title')}
       onClose={onClose}
       closeDisabled={saving}
       footer={
@@ -61,13 +63,13 @@ export default function FeedEditModal({ feed, categories, onClose, onSaved, onDe
             className="mr-auto inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-sm font-medium text-red-500 hover:bg-red-500/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <TrashIcon className="w-4 h-4" />
-            Eliminar feed
+            {t('feedEdit.delete')}
           </button>
           <button type="button" className="btn-secondary" onClick={onClose} disabled={saving}>
-            Cancelar
+            {t('feedEdit.cancel')}
           </button>
           <button type="submit" form="edit-feed-form" className="btn-primary" disabled={saving}>
-            {saving ? 'Guardando...' : 'Guardar cambios'}
+            {saving ? t('feedEdit.saving') : t('feedEdit.save')}
           </button>
         </>
       }
@@ -75,7 +77,7 @@ export default function FeedEditModal({ feed, categories, onClose, onSaved, onDe
       <form id="edit-feed-form" onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label htmlFor="edit-feed-title" className="block text-sm font-medium text-app-text mb-1.5">
-            Nombre del feed
+            {t('feedEdit.nameLabel')}
           </label>
           <input
             id="edit-feed-title"
@@ -91,7 +93,7 @@ export default function FeedEditModal({ feed, categories, onClose, onSaved, onDe
 
         <div>
           <label htmlFor="edit-feed-category" className="block text-sm font-medium text-app-text mb-1.5">
-            Categoría
+            {t('feedEdit.categoryLabel')}
           </label>
           <select
             id="edit-feed-category"
@@ -100,7 +102,7 @@ export default function FeedEditModal({ feed, categories, onClose, onSaved, onDe
             className="input-field"
             disabled={saving}
           >
-            <option value="">Sin categoría</option>
+            <option value="">{t('feedEdit.noCategory')}</option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.name}
@@ -111,10 +113,10 @@ export default function FeedEditModal({ feed, categories, onClose, onSaved, onDe
 
         <div className="rounded-lg border border-app-border bg-app-surface px-3 py-2.5">
           <p className="text-xs text-app-subtle break-all">
-            <span className="font-medium text-app-muted">Web:</span> {feed.url || '—'}
+            <span className="font-medium text-app-muted">{t('feedEdit.web')}</span> {feed.url || '—'}
           </p>
           <p className="text-xs text-app-subtle break-all mt-1">
-            <span className="font-medium text-app-muted">Feed:</span> {feed.feed_url || feed.url || '—'}
+            <span className="font-medium text-app-muted">{t('feedEdit.feed')}</span> {feed.feed_url || feed.url || '—'}
           </p>
         </div>
 

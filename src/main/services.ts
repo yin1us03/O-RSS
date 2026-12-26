@@ -12,6 +12,7 @@ import type {
 } from '../shared/types'
 import { ORssError, toAppError } from './errors'
 import { discoverFeeds, fetchAndParseFeed, generateOpml, normalizeUrl, parseOpml } from './feed-fetcher'
+import { t } from './locale'
 import * as repo from './repository'
 
 type DB = Database.Database
@@ -43,13 +44,13 @@ export async function addFeedService(db: DB, rawUrl: string, options: AddFeedOpt
 
   const existing = repo.findExistingFeed(db, [inputUrl])
   if (existing) {
-    throw new ORssError('DUPLICATE', `Ya tienes suscrito este feed: "${existing.title || existing.url}".`)
+    throw new ORssError('DUPLICATE', t('errors.feedAlreadySubscribed', { title: existing.title || existing.url }))
   }
 
   let categoryId: number | null = null
   if (options.categoryId !== undefined && options.categoryId !== null) {
     const category = repo.getCategoryById(db, options.categoryId)
-    if (!category) throw new ORssError('INVALID_INPUT', 'La categoría seleccionada no existe.')
+    if (!category) throw new ORssError('INVALID_INPUT', t('errors.categorySelectedNotFound'))
     categoryId = category.id
   }
 
@@ -59,7 +60,7 @@ export async function addFeedService(db: DB, rawUrl: string, options: AddFeedOpt
 
   const duplicate = repo.findExistingFeed(db, [finalFeedUrl, inputUrl])
   if (duplicate) {
-    throw new ORssError('DUPLICATE', `Ya tienes suscrito este feed: "${duplicate.title || duplicate.url}".`)
+    throw new ORssError('DUPLICATE', t('errors.feedAlreadySubscribed', { title: duplicate.title || duplicate.url }))
   }
 
   if (categoryId === null && options.categoryName && options.categoryName.trim()) {
@@ -85,19 +86,19 @@ export async function addFeedService(db: DB, rawUrl: string, options: AddFeedOpt
   })()
 
   const feed = repo.getFeedById(db, feedId)
-  if (!feed) throw new ORssError('DB_ERROR', 'No se pudo guardar el feed.')
+  if (!feed) throw new ORssError('DB_ERROR', t('errors.feedSaveFailed'))
   return { feed, newArticles }
 }
 
 export async function fetchFeedService(db: DB, feedId: number): Promise<FetchFeedResult> {
   const feed = repo.getFeedById(db, feedId)
-  if (!feed) throw new ORssError('NOT_FOUND', 'El feed no existe.')
+  if (!feed) throw new ORssError('NOT_FOUND', t('errors.feedNotFound'))
 
   const candidates: string[] = []
   for (const candidate of [feed.feed_url, feed.url]) {
     if (candidate && !candidates.includes(candidate)) candidates.push(candidate)
   }
-  if (candidates.length === 0) throw new ORssError('INVALID_URL', 'El feed no tiene una URL válida.')
+  if (candidates.length === 0) throw new ORssError('INVALID_URL', t('errors.feedNoValidUrl'))
 
   let parsed = null
   let usedUrl = ''
@@ -111,7 +112,7 @@ export async function fetchFeedService(db: DB, feedId: number): Promise<FetchFee
       if (!firstError) firstError = err
     }
   }
-  if (!parsed) throw firstError ?? new ORssError('FETCH_FAILED', 'No se pudo actualizar el feed.')
+  if (!parsed) throw firstError ?? new ORssError('FETCH_FAILED', t('errors.feedRefreshFailed'))
 
   const resolvedFeedUrl = safeNormalize(parsed.feed_url) || usedUrl
   const resolvedSiteUrl = safeNormalize(parsed.site_url) || feed.url || resolvedFeedUrl

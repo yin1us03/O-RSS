@@ -5,11 +5,12 @@ import { createHash } from 'crypto'
 import { XMLParser } from 'fast-xml-parser'
 import type { DiscoveredFeed, DiscoveryResult } from '../shared/types'
 import { ORssError, errorMessage } from './errors'
+import { t } from './locale'
 
 const MAX_REDIRECTS = 5
 const TIMEOUT_MS = 15000
 const MAX_BODY_BYTES = 10 * 1024 * 1024
-const USER_AGENT = 'O-RSS/0.1.1 (+https://github.com/yin1us03/O-RSS)'
+const USER_AGENT = 'O-RSS/1.0.0 (+https://github.com/yin1us03/O-RSS)'
 
 export interface ParsedArticle {
   guid: string
@@ -169,19 +170,19 @@ function resolveHttpUrl(value: string, base?: string): string {
 
 export function normalizeUrl(input: string): string {
   const raw = (input ?? '').trim()
-  if (!raw) throw new ORssError('INVALID_URL', 'Introduce una URL de feed.')
+  if (!raw) throw new ORssError('INVALID_URL', t('errors.feedUrlRequired'))
   const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw) ? raw : `https://${raw}`
   let parsed: URL
   try {
     parsed = new URL(withScheme)
   } catch {
-    throw new ORssError('INVALID_URL', 'La URL no es válida. Ejemplo: https://ejemplo.com/feed.xml')
+    throw new ORssError('INVALID_URL', t('errors.invalidUrlExample'))
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new ORssError('INVALID_URL', 'Solo se admiten URLs http:// o https://.')
+    throw new ORssError('INVALID_URL', t('errors.onlyHttpUrls'))
   }
   if (!parsed.hostname) {
-    throw new ORssError('INVALID_URL', 'La URL no es válida.')
+    throw new ORssError('INVALID_URL', t('errors.invalidUrl'))
   }
   parsed.hash = ''
   return parsed.href
@@ -247,7 +248,7 @@ async function readBody(res: Response): Promise<Uint8Array> {
   if (!reader) {
     const buf = new Uint8Array(await res.arrayBuffer())
     if (buf.byteLength > MAX_BODY_BYTES) {
-      throw new ORssError('RESPONSE_TOO_LARGE', 'La respuesta del feed es demasiado grande (máximo 10 MB).')
+      throw new ORssError('RESPONSE_TOO_LARGE', t('errors.responseTooLarge'))
     }
     return buf
   }
@@ -264,7 +265,7 @@ async function readBody(res: Response): Promise<Uint8Array> {
       } catch {
         // ignore
       }
-      throw new ORssError('RESPONSE_TOO_LARGE', 'La respuesta del feed es demasiado grande (máximo 10 MB).')
+      throw new ORssError('RESPONSE_TOO_LARGE', t('errors.responseTooLarge'))
     }
     chunks.push(value)
   }
@@ -296,7 +297,7 @@ function rejectBinaryContentType(contentType: string): void {
     value.includes('text/css') ||
     value.includes('javascript')
   ) {
-    throw new ORssError('INVALID_CONTENT_TYPE', `La URL devuelve un contenido que no es un feed (${value.split(';')[0]}).`)
+    throw new ORssError('INVALID_CONTENT_TYPE', t('errors.invalidContentType', { type: value.split(';')[0] }))
   }
 }
 
@@ -305,7 +306,7 @@ export async function fetchText(url: string, redirectsLeft = MAX_REDIRECTS): Pro
   try {
     current = normalizeUrl(url)
   } catch (err) {
-    throw err instanceof ORssError ? err : new ORssError('INVALID_URL', 'La URL no es válida.')
+    throw err instanceof ORssError ? err : new ORssError('INVALID_URL', t('errors.invalidUrl'))
   }
   let remaining = redirectsLeft
 
@@ -331,9 +332,9 @@ export async function fetchText(url: string, redirectsLeft = MAX_REDIRECTS): Pro
         })
       } catch (err) {
         if (timedOut) {
-          throw new ORssError('TIMEOUT', 'La solicitud tardó demasiado (15 s). Comprueba tu conexión o la URL.')
+          throw new ORssError('TIMEOUT', t('errors.requestTimeout'))
         }
-        throw new ORssError('FETCH_FAILED', `No se pudo conectar con el servidor: ${errorMessage(err)}`)
+        throw new ORssError('FETCH_FAILED', t('errors.connectFailed', { reason: errorMessage(err) }))
       }
 
       if (isRedirect(res.status)) {
@@ -344,20 +345,20 @@ export async function fetchText(url: string, redirectsLeft = MAX_REDIRECTS): Pro
           // ignore
         }
         if (!location) {
-          throw new ORssError('HTTP_ERROR', `El servidor respondió HTTP ${res.status} sin indicar redirección.`)
+          throw new ORssError('HTTP_ERROR', t('errors.httpRedirectNoLocation', { status: res.status }))
         }
         if (remaining <= 0) {
-          throw new ORssError('TOO_MANY_REDIRECTS', 'Demasiadas redirecciones al seguir la URL (máximo 5).')
+          throw new ORssError('TOO_MANY_REDIRECTS', t('errors.tooManyRedirects'))
         }
         remaining -= 1
         let next: URL
         try {
           next = new URL(location, current)
         } catch {
-          throw new ORssError('FETCH_FAILED', 'El servidor devolvió una redirección con una URL inválida.')
+          throw new ORssError('FETCH_FAILED', t('errors.redirectInvalidUrl'))
         }
         if (next.protocol !== 'http:' && next.protocol !== 'https:') {
-          throw new ORssError('INVALID_URL', 'La redirección apunta a un protocolo no permitido.')
+          throw new ORssError('INVALID_URL', t('errors.redirectProtocol'))
         }
         current = next.href
         continue
@@ -370,7 +371,7 @@ export async function fetchText(url: string, redirectsLeft = MAX_REDIRECTS): Pro
           // ignore
         }
         const extra = res.statusText ? ` ${res.statusText}` : ''
-        throw new ORssError('HTTP_ERROR', `El servidor respondió HTTP ${res.status}${extra}.`)
+        throw new ORssError('HTTP_ERROR', t('errors.httpStatusDetail', { status: res.status, extra }))
       }
       if (!res.ok) {
         try {
@@ -378,7 +379,7 @@ export async function fetchText(url: string, redirectsLeft = MAX_REDIRECTS): Pro
         } catch {
           // ignore
         }
-        throw new ORssError('HTTP_ERROR', `El servidor respondió HTTP ${res.status}.`)
+        throw new ORssError('HTTP_ERROR', t('errors.httpStatus', { status: res.status }))
       }
 
       const contentType = res.headers.get('content-type') || ''
@@ -390,7 +391,7 @@ export async function fetchText(url: string, redirectsLeft = MAX_REDIRECTS): Pro
         } catch {
           // ignore
         }
-        throw new ORssError('RESPONSE_TOO_LARGE', 'La respuesta del feed es demasiado grande (máximo 10 MB).')
+        throw new ORssError('RESPONSE_TOO_LARGE', t('errors.responseTooLarge'))
       }
 
       let buffer: Uint8Array
@@ -398,7 +399,7 @@ export async function fetchText(url: string, redirectsLeft = MAX_REDIRECTS): Pro
         buffer = await readBody(res)
       } catch (err) {
         if (timedOut) {
-          throw new ORssError('TIMEOUT', 'La descarga del feed tardó demasiado (15 s).')
+          throw new ORssError('TIMEOUT', t('errors.feedDownloadTimeout'))
         }
         throw err
       }
@@ -526,7 +527,7 @@ function channelIcon(channel: Record<string, unknown>, base: string): string {
 function parseRss(xml: Record<string, unknown>, finalUrl: string): ParsedFeed {
   const rss = asRecord(toArray(xml.rss)[0])
   const channel = asRecord(rss ? toArray(rss.channel)[0] : null)
-  if (!channel) throw new ORssError('PARSE_FAILED', 'El feed RSS no tiene un elemento <channel> válido.')
+  if (!channel) throw new ORssError('PARSE_FAILED', t('errors.rssNoChannel'))
 
   const rawSite = nodeText(channel.link)
   const siteUrl = resolveHttpUrl(rawSite, finalUrl)
@@ -558,9 +559,9 @@ function parseRss(xml: Record<string, unknown>, finalUrl: string): ParsedFeed {
 
 function parseRdf(xml: Record<string, unknown>, rdfKey: string, finalUrl: string): ParsedFeed {
   const rdf = asRecord(xml[rdfKey])
-  if (!rdf) throw new ORssError('PARSE_FAILED', 'El feed RDF no tiene una estructura válida.')
+  if (!rdf) throw new ORssError('PARSE_FAILED', t('errors.rdfInvalid'))
   const channel = asRecord(toArray(rdf.channel)[0])
-  if (!channel) throw new ORssError('PARSE_FAILED', 'El feed RDF no tiene un elemento <channel> válido.')
+  if (!channel) throw new ORssError('PARSE_FAILED', t('errors.rdfNoChannel'))
 
   const rawSite = nodeText(channel.link)
   const siteUrl = resolveHttpUrl(rawSite, finalUrl)
@@ -584,7 +585,7 @@ function parseRdf(xml: Record<string, unknown>, rdfKey: string, finalUrl: string
 
 function parseAtom(xml: Record<string, unknown>, finalUrl: string): ParsedFeed {
   const feed = asRecord(toArray(xml.feed)[0])
-  if (!feed) throw new ORssError('PARSE_FAILED', 'El feed Atom no tiene una estructura válida.')
+  if (!feed) throw new ORssError('PARSE_FAILED', t('errors.atomInvalid'))
 
   let siteUrl = ''
   let selfUrl = ''
@@ -669,32 +670,32 @@ function parseAtom(xml: Record<string, unknown>, finalUrl: string): ParsedFeed {
 
 export function parseFeedXml(xml: string, feedUrl: string): ParsedFeed {
   const cleaned = xml.replace(/^\uFEFF/, '').trim()
-  if (!cleaned) throw new ORssError('PARSE_FAILED', 'El feed está vacío.')
+  if (!cleaned) throw new ORssError('PARSE_FAILED', t('errors.feedEmpty'))
 
   let parsed: unknown
   try {
     parsed = parser.parse(cleaned)
   } catch (err) {
-    throw new ORssError('PARSE_FAILED', `No se pudo interpretar el XML del feed: ${errorMessage(err)}`)
+    throw new ORssError('PARSE_FAILED', t('errors.feedXmlParse', { reason: errorMessage(err) }))
   }
   const root = asRecord(parsed)
-  if (!root) throw new ORssError('PARSE_FAILED', 'El contenido no es un feed RSS, Atom o RDF válido.')
+  if (!root) throw new ORssError('PARSE_FAILED', t('errors.contentNotFeed'))
 
   if (root.rss !== undefined) return parseRss(root, feedUrl)
   if (root.feed !== undefined) return parseAtom(root, feedUrl)
   const rdfKey = Object.keys(root).find((k) => /(^|:)RDF$/i.test(k))
   if (rdfKey) return parseRdf(root, rdfKey, feedUrl)
 
-  throw new ORssError('PARSE_FAILED', 'El contenido no es un feed RSS, Atom o RDF válido.')
+  throw new ORssError('PARSE_FAILED', t('errors.contentNotFeed'))
 }
 
 export async function fetchAndParseFeed(url: string): Promise<ParsedFeed> {
   const { text, finalUrl, contentType } = await fetchText(url)
   if (!looksLikeFeed(text)) {
     if (/html/i.test(contentType) || /<html[\s>]/i.test(text.slice(0, 3000))) {
-      throw new ORssError('PARSE_FAILED', 'La URL es una página web, no un feed RSS/Atom. Prueba con la URL del feed o usa el autodescubrimiento.')
+      throw new ORssError('PARSE_FAILED', t('errors.urlIsWebpage'))
     }
-    throw new ORssError('PARSE_FAILED', 'La URL no devuelve un feed RSS/Atom válido.')
+    throw new ORssError('PARSE_FAILED', t('errors.urlNotFeed'))
   }
   return parseFeedXml(text, finalUrl)
 }
@@ -742,12 +743,12 @@ export async function discoverFeeds(inputUrl: string): Promise<DiscoveryResult> 
   }
 
   if (!/html/i.test(contentType) && contentType && !/xml|text\/plain/i.test(contentType)) {
-    throw new ORssError('NO_FEED_FOUND', 'La URL no parece una página web ni un feed RSS/Atom.')
+    throw new ORssError('NO_FEED_FOUND', t('errors.notWebOrFeed'))
   }
 
   const candidates = extractFeedLinks(text, finalUrl)
   if (candidates.length === 0) {
-    throw new ORssError('NO_FEED_FOUND', 'No se encontró ningún feed RSS/Atom en esa página.')
+    throw new ORssError('NO_FEED_FOUND', t('errors.noFeedOnPage'))
   }
   return { kind: 'candidates', candidates }
 }
@@ -762,17 +763,17 @@ function safeNormalize(value: string): string {
 
 export function parseOpml(opml: string): OpmlFeed[] {
   const cleaned = (opml ?? '').replace(/^\uFEFF/, '').trim()
-  if (!cleaned) throw new ORssError('PARSE_FAILED', 'El archivo OPML está vacío.')
+  if (!cleaned) throw new ORssError('PARSE_FAILED', t('errors.opmlEmptyFile'))
 
   let parsed: unknown
   try {
     parsed = opmlParser.parse(cleaned)
   } catch (err) {
-    throw new ORssError('PARSE_FAILED', `El archivo OPML no es XML válido: ${errorMessage(err)}`)
+    throw new ORssError('PARSE_FAILED', t('errors.opmlInvalidXml', { reason: errorMessage(err) }))
   }
   const root = asRecord(parsed)
   const opmlNode = root ? asRecord(toArray(root.opml)[0]) : null
-  if (!opmlNode) throw new ORssError('PARSE_FAILED', 'El archivo no tiene una raíz <opml> válida.')
+  if (!opmlNode) throw new ORssError('PARSE_FAILED', t('errors.opmlInvalidRoot'))
   const body = asRecord(toArray(opmlNode.body)[0])
   if (!body) return []
 

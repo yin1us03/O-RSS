@@ -15,7 +15,9 @@ import type {
   UnreadCount,
   ViewFilter,
 } from '../shared/types'
+import { DEFAULT_LANGUAGE, isLanguage, translate, type Language } from '../shared/i18n'
 import type { ConfirmOptions, ToastMessage, ToastType } from './types'
+import { I18nProvider, useI18n } from './i18n'
 import Sidebar from './components/Sidebar'
 import ArticleList from './components/ArticleList'
 import ArticleViewer from './components/ArticleViewer'
@@ -31,7 +33,7 @@ import { copyToClipboard } from './utils'
 const PAGE_SIZE = 100
 const MIN_FONT_SIZE = 13
 const MAX_FONT_SIZE = 24
-const DEFAULT_SETTINGS: AppSettings = { theme: 'dark', fontSize: 16 }
+const DEFAULT_SETTINGS: AppSettings = { theme: 'dark', fontSize: 16, language: DEFAULT_LANGUAGE }
 
 type ModalState =
   | { type: 'addFeed' }
@@ -44,6 +46,21 @@ type ModalState =
 type ConfirmRequest = ConfirmOptions & { resolve: (accepted: boolean) => void }
 
 export default function App() {
+  const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE)
+  return (
+    <I18nProvider language={language}>
+      <AppContent language={language} onLanguageChange={setLanguage} />
+    </I18nProvider>
+  )
+}
+
+interface AppContentProps {
+  language: Language
+  onLanguageChange: (language: Language) => void
+}
+
+function AppContent({ onLanguageChange }: AppContentProps) {
+  const { t, tc } = useI18n()
   const [feeds, setFeeds] = useState<Feed[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [unreadCounts, setUnreadCounts] = useState<UnreadCount[]>([])
@@ -107,9 +124,9 @@ export default function App() {
     try {
       const result = await window.electronAPI.getUnreadCounts()
       if (result.ok) setUnreadCounts(result.data)
-      else console.error('No se pudieron cargar los contadores:', result.error.message)
+      else console.error('Failed to load unread counts:', result.error.message)
     } catch (err) {
-      console.error('No se pudieron cargar los contadores:', err)
+      console.error('Failed to load unread counts:', err)
     }
   }, [])
 
@@ -121,14 +138,14 @@ export default function App() {
         window.electronAPI.getUnreadCounts(),
       ])
       if (feedsResult.ok) setFeeds(feedsResult.data)
-      else addToast('error', `No se pudieron cargar los feeds: ${feedsResult.error.message}`)
+      else addToast('error', t('toast.loadFeedsFailed', { error: feedsResult.error.message }))
       if (categoriesResult.ok) setCategories(categoriesResult.data)
-      else addToast('error', `No se pudieron cargar las categorías: ${categoriesResult.error.message}`)
+      else addToast('error', t('toast.loadCategoriesFailed', { error: categoriesResult.error.message }))
       if (countsResult.ok) setUnreadCounts(countsResult.data)
     } catch (err) {
-      addToast('error', err instanceof Error ? err.message : 'No se pudieron cargar los datos.')
+      addToast('error', err instanceof Error ? err.message : t('toast.loadDataFailed'))
     }
-  }, [addToast])
+  }, [addToast, t])
 
   const loadArticlesPage = useCallback(
     async (reset: boolean, offset = 0) => {
@@ -160,7 +177,7 @@ export default function App() {
             setArticles([])
             setHasMore(false)
           }
-          addToast('error', `No se pudieron cargar los artículos: ${result.error.message}`)
+          addToast('error', t('toast.loadArticlesFailed', { error: result.error.message }))
           return
         }
 
@@ -180,7 +197,7 @@ export default function App() {
           setArticles([])
           setHasMore(false)
         }
-        addToast('error', err instanceof Error ? err.message : 'No se pudieron cargar los artículos.')
+        addToast('error', err instanceof Error ? err.message : t('toast.loadArticlesFailedFallback'))
       } finally {
         if (seq === listSeqRef.current) {
           if (reset) setLoadingList(false)
@@ -188,7 +205,7 @@ export default function App() {
         }
       }
     },
-    [searchQuery, selectedFeedId, viewFilter, addToast]
+    [searchQuery, selectedFeedId, viewFilter, addToast, t]
   )
 
   useEffect(() => {
@@ -196,9 +213,13 @@ export default function App() {
     const init = async () => {
       try {
         const result = await window.electronAPI.getSettings()
-        if (!cancelled && result.ok) setSettings(result.data)
+        if (!cancelled && result.ok) {
+          const loadedLanguage = isLanguage(result.data.language) ? result.data.language : DEFAULT_LANGUAGE
+          setSettings({ ...DEFAULT_SETTINGS, ...result.data, language: loadedLanguage })
+          onLanguageChange(loadedLanguage)
+        }
       } catch (err) {
-        console.error('No se pudieron cargar los ajustes:', err)
+        console.error('Failed to load settings:', err)
       }
       if (!cancelled) await loadSidebar()
     }
@@ -206,7 +227,7 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [loadSidebar])
+  }, [loadSidebar, onLanguageChange])
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', settings.theme === 'dark')
@@ -230,15 +251,15 @@ export default function App() {
       const result = await window.electronAPI.updateSettings({ theme: next })
       if (!result.ok) {
         setSettings((prev) => ({ ...prev, theme: previous }))
-        addToast('error', `No se pudo guardar el tema: ${result.error.message}`)
+        addToast('error', t('toast.saveThemeFailed', { error: result.error.message }))
         return
       }
       setSettings((prev) => ({ ...prev, ...result.data }))
     } catch (err) {
       setSettings((prev) => ({ ...prev, theme: previous }))
-      addToast('error', err instanceof Error ? err.message : 'No se pudo guardar el tema.')
+      addToast('error', err instanceof Error ? err.message : t('toast.saveThemeFailedFallback'))
     }
-  }, [settings.theme, addToast])
+  }, [settings.theme, addToast, t])
 
   const changeFontSize = useCallback(
     async (delta: number) => {
@@ -250,16 +271,45 @@ export default function App() {
         const result = await window.electronAPI.updateSettings({ fontSize: next })
         if (!result.ok) {
           setSettings((prev) => ({ ...prev, fontSize: previous }))
-          addToast('error', `No se pudo guardar el tamaño de letra: ${result.error.message}`)
+          addToast('error', t('toast.saveFontSizeFailed', { error: result.error.message }))
           return
         }
         setSettings((prev) => ({ ...prev, ...result.data }))
       } catch (err) {
         setSettings((prev) => ({ ...prev, fontSize: previous }))
-        addToast('error', err instanceof Error ? err.message : 'No se pudo guardar el tamaño de letra.')
+        addToast('error', err instanceof Error ? err.message : t('toast.saveFontSizeFailedFallback'))
       }
     },
-    [settings.fontSize, addToast]
+    [settings.fontSize, addToast, t]
+  )
+
+  const handleChangeLanguage = useCallback(
+    async (nextLanguage: Language) => {
+      const previous = settings.language
+      if (nextLanguage === previous) return
+      setSettings((prev) => ({ ...prev, language: nextLanguage }))
+      onLanguageChange(nextLanguage)
+      try {
+        const result = await window.electronAPI.updateSettings({ language: nextLanguage })
+        if (!result.ok) {
+          setSettings((prev) => ({ ...prev, language: previous }))
+          onLanguageChange(previous)
+          addToast('error', translate(previous, 'toast.languageSaveFailed', { error: result.error.message }))
+          return
+        }
+        const savedLanguage = isLanguage(result.data.language) ? result.data.language : nextLanguage
+        setSettings((prev) => ({ ...prev, ...result.data, language: savedLanguage }))
+        onLanguageChange(savedLanguage)
+      } catch (err) {
+        setSettings((prev) => ({ ...prev, language: previous }))
+        onLanguageChange(previous)
+        addToast(
+          'error',
+          err instanceof Error ? err.message : translate(previous, 'toast.languageSaveFailedFallback')
+        )
+      }
+    },
+    [settings.language, onLanguageChange, addToast]
   )
 
   // -------------------------------------------------------------------------
@@ -307,7 +357,7 @@ export default function App() {
         const result = await window.electronAPI.getArticle(id)
         if (selectSeqRef.current !== seq) return
         if (!result.ok) {
-          addToast('error', `No se pudo abrir el artículo: ${result.error.message}`)
+          addToast('error', t('toast.openArticleFailed', { error: result.error.message }))
           return
         }
         const full = result.data
@@ -319,14 +369,14 @@ export default function App() {
             setSelectedArticle((prev) => (prev && prev.id === id ? { ...prev, is_read: 1 } : prev))
             void loadUnreadCounts()
           } else {
-            addToast('error', `No se pudo marcar como leído: ${markResult.error.message}`)
+            addToast('error', t('toast.markReadFailed', { error: markResult.error.message }))
           }
         }
       } catch (err) {
-        addToast('error', err instanceof Error ? err.message : 'No se pudo abrir el artículo.')
+        addToast('error', err instanceof Error ? err.message : t('toast.openArticleFailedFallback'))
       }
     },
-    [addToast, loadUnreadCounts]
+    [addToast, loadUnreadCounts, t]
   )
 
   const handleToggleRead = useCallback(
@@ -337,7 +387,7 @@ export default function App() {
       try {
         const result = await window.electronAPI.markArticleRead(current.id, target)
         if (!result.ok) {
-          addToast('error', `No se pudo actualizar el artículo: ${result.error.message}`)
+          addToast('error', t('toast.updateArticleFailed', { error: result.error.message }))
           return
         }
         const nextRead = result.data.is_read
@@ -348,10 +398,10 @@ export default function App() {
           void loadArticlesPage(true, 0)
         }
       } catch (err) {
-        addToast('error', err instanceof Error ? err.message : 'No se pudo actualizar el artículo.')
+        addToast('error', err instanceof Error ? err.message : t('toast.updateArticleFailedFallback'))
       }
     },
-    [selectedArticle, articles, viewFilter, searchQuery, addToast, loadUnreadCounts, loadArticlesPage]
+    [selectedArticle, articles, viewFilter, searchQuery, addToast, loadUnreadCounts, loadArticlesPage, t]
   )
 
   const handleToggleFavorite = useCallback(
@@ -361,7 +411,7 @@ export default function App() {
       try {
         const result = await window.electronAPI.toggleFavorite(current.id)
         if (!result.ok) {
-          addToast('error', `No se pudo actualizar favoritos: ${result.error.message}`)
+          addToast('error', t('toast.updateFavoritesFailed', { error: result.error.message }))
           return
         }
         const next = result.data.is_favorite
@@ -371,10 +421,10 @@ export default function App() {
           void loadArticlesPage(true, 0)
         }
       } catch (err) {
-        addToast('error', err instanceof Error ? err.message : 'No se pudo actualizar favoritos.')
+        addToast('error', err instanceof Error ? err.message : t('toast.updateFavoritesFailedFallback'))
       }
     },
-    [selectedArticle, articles, viewFilter, searchQuery, addToast, loadArticlesPage]
+    [selectedArticle, articles, viewFilter, searchQuery, addToast, loadArticlesPage, t]
   )
 
   const handleToggleSaved = useCallback(
@@ -384,7 +434,7 @@ export default function App() {
       try {
         const result = await window.electronAPI.toggleSaved(current.id)
         if (!result.ok) {
-          addToast('error', `No se pudo actualizar la lista de lectura: ${result.error.message}`)
+          addToast('error', t('toast.updateSavedFailed', { error: result.error.message }))
           return
         }
         const next = result.data.is_saved
@@ -394,10 +444,10 @@ export default function App() {
           void loadArticlesPage(true, 0)
         }
       } catch (err) {
-        addToast('error', err instanceof Error ? err.message : 'No se pudo actualizar la lista de lectura.')
+        addToast('error', err instanceof Error ? err.message : t('toast.updateSavedFailedFallback'))
       }
     },
-    [selectedArticle, articles, viewFilter, searchQuery, addToast, loadArticlesPage]
+    [selectedArticle, articles, viewFilter, searchQuery, addToast, loadArticlesPage, t]
   )
 
   const handleLoadMore = useCallback(() => {
@@ -419,15 +469,26 @@ export default function App() {
     const needsConfirm = scopeFeedId === null || unreadLoaded >= 20
     if (needsConfirm) {
       const scopeFeed = feeds.find((feed) => feed.id === scopeFeedId)
-      const scopeText = scopeFeedId === null ? 'de todas las fuentes' : `del feed "${scopeFeed?.title || scopeFeed?.url || ''}"`
+      const scopeText =
+        scopeFeedId === null
+          ? t('confirm.markAllRead.scopeAll')
+          : t('confirm.markAllRead.scopeFeed', { title: scopeFeed?.title || scopeFeed?.url || '' })
       const filterText =
-        filter === 'favorites' ? ' (solo favoritos)' : filter === 'saved' ? ' (solo leer más tarde)' : ''
+        filter === 'favorites'
+          ? t('confirm.markAllRead.filterFavorites')
+          : filter === 'saved'
+            ? t('confirm.markAllRead.filterSaved')
+            : ''
+      const loadedText =
+        unreadLoaded > 0 ? t('confirm.markAllRead.loaded', { count: unreadLoaded }) : ''
       const accepted = await requestConfirm({
-        title: 'Marcar como leídos',
-        message: `Se marcarán como leídos los artículos no leídos ${scopeText}${filterText} de esta vista.${
-          unreadLoaded > 0 ? `\n\nArtículos no leídos cargados ahora mismo: ${unreadLoaded}.` : ''
-        }`,
-        confirmLabel: 'Marcar como leídos',
+        title: t('confirm.markAllRead.title'),
+        message: t('confirm.markAllRead.message', {
+          scope: scopeText,
+          filter: filterText,
+          loaded: loadedText,
+        }),
+        confirmLabel: t('confirm.markAllRead.confirm'),
       })
       if (!accepted) return
     }
@@ -435,14 +496,16 @@ export default function App() {
     try {
       const result = await window.electronAPI.markAllRead({ feedId: scopeFeedId, filter })
       if (!result.ok) {
-        addToast('error', `No se pudieron marcar como leídos: ${result.error.message}`)
+        addToast('error', t('toast.markAllReadFailed', { error: result.error.message }))
         return
       }
       addToast(
         'success',
         result.data.updated > 0
-          ? `${result.data.updated} artículo(s) marcados como leídos.`
-          : 'No había artículos sin leer en esta vista.'
+          ? tc(result.data.updated, 'toast.articlesMarkedRead.one', 'toast.articlesMarkedRead.other', {
+              count: result.data.updated,
+            })
+          : t('toast.noUnreadInView')
       )
       await Promise.all([loadArticlesPage(true, 0), loadSidebar()])
       if (selectedArticle) {
@@ -450,7 +513,7 @@ export default function App() {
         if (fresh.ok) setSelectedArticle(fresh.data)
       }
     } catch (err) {
-      addToast('error', err instanceof Error ? err.message : 'No se pudieron marcar como leídos.')
+      addToast('error', err instanceof Error ? err.message : t('toast.markAllReadFailedFallback'))
     }
   }, [
     searchQuery,
@@ -464,6 +527,8 @@ export default function App() {
     loadArticlesPage,
     loadSidebar,
     selectedArticle,
+    t,
+    tc,
   ])
 
   // -------------------------------------------------------------------------
@@ -475,58 +540,71 @@ export default function App() {
     try {
       const result = await window.electronAPI.refreshAllFeeds()
       if (!result.ok) {
-        addToast('error', `No se pudieron actualizar los feeds: ${result.error.message}`)
+        addToast('error', t('toast.refreshFailed', { error: result.error.message }))
         return
       }
       const data = result.data
       if (data.processed === 0) {
-        addToast('info', 'No hay feeds para actualizar.')
+        addToast('info', t('toast.noFeedsToRefresh'))
       } else if (data.failed > 0) {
         const firstError = data.errors[0]
         const detail = firstError ? ` (${firstError.title}: ${firstError.message})` : ''
         addToast(
           'error',
-          `Actualización: ${data.ok} correcto(s), ${data.failed} fallido(s), ${data.newArticles} artículo(s) nuevo(s).${detail}`
+          t('toast.refreshSummaryWithError', {
+            ok: data.ok,
+            failed: data.failed,
+            newArticles: data.newArticles,
+            detail,
+          })
         )
       } else {
-        addToast('success', `Se actualizaron ${data.ok} feed(s): ${data.newArticles} artículo(s) nuevo(s).`)
+        addToast(
+          'success',
+          t('toast.refreshSummarySuccess', { ok: data.ok, newArticles: data.newArticles })
+        )
       }
       await Promise.all([loadSidebar(), loadArticlesPage(true, 0)])
     } catch (err) {
-      addToast('error', err instanceof Error ? err.message : 'No se pudieron actualizar los feeds.')
+      addToast('error', err instanceof Error ? err.message : t('toast.refreshFailedFallback'))
     } finally {
       setIsRefreshing(false)
     }
-  }, [isRefreshing, addToast, loadSidebar, loadArticlesPage])
+  }, [isRefreshing, addToast, loadSidebar, loadArticlesPage, t])
 
   const handleImportOpml = useCallback(async () => {
     try {
       const result = await window.electronAPI.importOpml()
       if (!result.ok) {
-        addToast('error', `No se pudo importar el OPML: ${result.error.message}`)
+        addToast('error', t('toast.importOpmlFailed', { error: result.error.message }))
         return
       }
       if (result.data.cancelled) return
       setModal({ type: 'opmlSummary', outcome: result.data })
       await Promise.all([loadSidebar(), loadArticlesPage(true, 0)])
     } catch (err) {
-      addToast('error', err instanceof Error ? err.message : 'No se pudo importar el OPML.')
+      addToast('error', err instanceof Error ? err.message : t('toast.importOpmlFailedFallback'))
     }
-  }, [addToast, loadSidebar, loadArticlesPage])
+  }, [addToast, loadSidebar, loadArticlesPage, t])
 
   const handleExportOpml = useCallback(async () => {
     try {
       const result = await window.electronAPI.exportOpml()
       if (!result.ok) {
-        addToast('error', `No se pudo exportar el OPML: ${result.error.message}`)
+        addToast('error', t('toast.exportOpmlFailed', { error: result.error.message }))
         return
       }
       if (result.data.cancelled) return
-      addToast('success', `Se exportaron ${result.data.exported} feed(s) a OPML.`)
+      addToast(
+        'success',
+        tc(result.data.exported, 'toast.opmlExported.one', 'toast.opmlExported.other', {
+          count: result.data.exported,
+        })
+      )
     } catch (err) {
-      addToast('error', err instanceof Error ? err.message : 'No se pudo exportar el OPML.')
+      addToast('error', err instanceof Error ? err.message : t('toast.exportOpmlFailedFallback'))
     }
-  }, [addToast])
+  }, [addToast, t, tc])
 
   const handleFeedAdded = useCallback(
     async (result: AddFeedResult) => {
@@ -534,35 +612,35 @@ export default function App() {
       setSearchQuery('')
       setViewFilter('all')
       setSelectedFeedId(result.feed.id)
-      addToast('success', `Feed añadido: ${result.feed.title} (${result.newArticles} artículo(s)).`)
+      addToast('success', t('toast.feedAdded', { title: result.feed.title, count: result.newArticles }))
       await loadSidebar()
     },
-    [addToast, loadSidebar]
+    [addToast, loadSidebar, t]
   )
 
   const handleFeedSaved = useCallback(
     async (updated: Feed) => {
       setModal(null)
-      addToast('success', `Feed actualizado: ${updated.title}`)
+      addToast('success', t('toast.feedUpdated', { title: updated.title }))
       await loadSidebar()
       void loadArticlesPage(true, 0)
     },
-    [addToast, loadSidebar, loadArticlesPage]
+    [addToast, loadSidebar, loadArticlesPage, t]
   )
 
   const handleDeleteFeed = useCallback(
     async (feed: Feed) => {
       const accepted = await requestConfirm({
-        title: 'Eliminar feed',
-        message: `¿Eliminar "${feed.title || feed.url}"?\n\nTambién se eliminarán todos sus artículos guardados. Esta acción no se puede deshacer.`,
-        confirmLabel: 'Eliminar feed',
+        title: t('confirm.deleteFeed.title'),
+        message: t('confirm.deleteFeed.message', { title: feed.title || feed.url }),
+        confirmLabel: t('confirm.deleteFeed.confirm'),
         danger: true,
       })
       if (!accepted) return
       try {
         const result = await window.electronAPI.deleteFeed(feed.id)
         if (!result.ok) {
-          addToast('error', `No se pudo eliminar el feed: ${result.error.message}`)
+          addToast('error', t('toast.deleteFeedFailed', { error: result.error.message }))
           return
         }
         setModal((prev) => (prev && prev.type === 'editFeed' && prev.feed.id === feed.id ? null : prev))
@@ -572,23 +650,23 @@ export default function App() {
           setSelectedArticleId(null)
           setSelectedArticle(null)
         }
-        addToast('success', `Feed eliminado: ${feed.title || feed.url}`)
+        addToast('success', t('toast.feedDeleted', { title: feed.title || feed.url }))
         await Promise.all([loadSidebar(), loadArticlesPage(true, 0)])
       } catch (err) {
-        addToast('error', err instanceof Error ? err.message : 'No se pudo eliminar el feed.')
+        addToast('error', err instanceof Error ? err.message : t('toast.deleteFeedFailedFallback'))
       }
     },
-    [requestConfirm, addToast, selectedFeedId, selectedArticle, loadSidebar, loadArticlesPage]
+    [requestConfirm, addToast, selectedFeedId, selectedArticle, loadSidebar, loadArticlesPage, t]
   )
 
   const handleCopyLink = useCallback(
     async (article: Article) => {
       if (!article.url) return
       const ok = await copyToClipboard(article.url)
-      if (ok) addToast('success', 'Enlace copiado al portapapeles.')
-      else addToast('error', 'No se pudo copiar el enlace.')
+      if (ok) addToast('success', t('toast.linkCopied'))
+      else addToast('error', t('toast.linkCopyFailed'))
     },
-    [addToast]
+    [addToast, t]
   )
 
   // -------------------------------------------------------------------------
@@ -679,18 +757,27 @@ export default function App() {
       void loadSidebar()
       void loadArticlesPage(true, 0)
       if (result.newArticles > 0) {
-        addToast('success', `Actualización automática: ${result.newArticles} artículo(s) nuevo(s).`)
+        addToast(
+          'success',
+          tc(result.newArticles, 'toast.autoRefreshArticles.one', 'toast.autoRefreshArticles.other', {
+            count: result.newArticles,
+          })
+        )
       }
       if (result.failed > 0) {
         const first = result.errors[0]
+        const detail = first ? `: ${first.title} — ${first.message}` : '.'
         addToast(
           'error',
-          `${result.failed} feed(s) no se pudieron actualizar${first ? `: ${first.title} — ${first.message}` : '.'}`
+          tc(result.failed, 'toast.autoRefreshFailed.one', 'toast.autoRefreshFailed.other', {
+            count: result.failed,
+            detail,
+          })
         )
       }
     })
     return off
-  }, [loadSidebar, loadArticlesPage, addToast])
+  }, [loadSidebar, loadArticlesPage, addToast, t, tc])
 
   // -------------------------------------------------------------------------
   // Derived view info
@@ -718,37 +805,37 @@ export default function App() {
     return feedUnread > 0
   }, [isSearch, loadingList, viewFilter, unreadLoaded, hasMore, selectedFeedId, totalUnreadAll, unreadCounts])
 
-  let listTitle = 'Todos los artículos'
-  if (isSearch) listTitle = `Búsqueda: "${query}"`
-  else if (viewFilter === 'unread') listTitle = 'No leídos'
-  else if (viewFilter === 'favorites') listTitle = 'Favoritos'
-  else if (viewFilter === 'saved') listTitle = 'Leer más tarde'
+  let listTitle = t('list.title.all')
+  if (isSearch) listTitle = t('list.title.search', { query })
+  else if (viewFilter === 'unread') listTitle = t('list.title.unread')
+  else if (viewFilter === 'favorites') listTitle = t('list.title.favorites')
+  else if (viewFilter === 'saved') listTitle = t('list.title.saved')
   else if (selectedFeed) listTitle = selectedFeed.title || selectedFeed.url
 
   let contextLabel: string | null = null
-  if (isSearch) contextLabel = 'En todos los feeds'
+  if (isSearch) contextLabel = t('list.context.allFeeds')
   else if (selectedFeed && viewFilter !== 'all') contextLabel = selectedFeed.title || selectedFeed.url
 
-  let emptyTitle = 'No hay artículos'
-  let emptyMessage = 'Actualiza tus feeds para buscar novedades.'
+  let emptyTitle = t('list.empty.default.title')
+  let emptyMessage = t('list.empty.default.message')
   if (isSearch) {
-    emptyTitle = 'Sin resultados'
-    emptyMessage = `No se encontraron artículos que coincidan con "${query}".`
+    emptyTitle = t('list.empty.search.title')
+    emptyMessage = t('list.empty.search.message', { query })
   } else if (viewFilter === 'favorites') {
-    emptyTitle = 'No hay favoritos'
-    emptyMessage = 'Marca artículos con la estrella (F) para verlos aquí.'
+    emptyTitle = t('list.empty.favorites.title')
+    emptyMessage = t('list.empty.favorites.message')
   } else if (viewFilter === 'saved') {
-    emptyTitle = 'No hay artículos guardados'
-    emptyMessage = 'Usa el marcador para leer artículos más tarde.'
+    emptyTitle = t('list.empty.saved.title')
+    emptyMessage = t('list.empty.saved.message')
   } else if (viewFilter === 'unread') {
-    emptyTitle = 'Todo leído'
-    emptyMessage = 'No hay artículos sin leer en esta vista.'
+    emptyTitle = t('list.empty.unread.title')
+    emptyMessage = t('list.empty.unread.message')
   } else if (selectedFeed) {
-    emptyTitle = 'Sin artículos'
-    emptyMessage = 'Actualiza el feed para buscar nuevos artículos.'
+    emptyTitle = t('list.empty.feed.title')
+    emptyMessage = t('list.empty.feed.message')
   } else if (feeds.length === 0) {
-    emptyTitle = 'No hay artículos'
-    emptyMessage = 'Añade un feed para empezar a leer.'
+    emptyTitle = t('list.empty.noFeeds.title')
+    emptyMessage = t('list.empty.noFeeds.message')
   }
 
   const viewerFeedTitle = useMemo(() => {
@@ -778,6 +865,7 @@ export default function App() {
         onManageCategories={() => setModal({ type: 'categories' })}
         onToggleTheme={() => void handleToggleTheme()}
         onShowShortcuts={() => setModal({ type: 'shortcuts' })}
+        onChangeLanguage={(next) => void handleChangeLanguage(next)}
       />
 
       <ArticleList

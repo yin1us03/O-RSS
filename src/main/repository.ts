@@ -14,7 +14,9 @@ import type {
   UnreadCount,
   UpdateFeedPatch,
 } from '../shared/types'
+import { DEFAULT_LANGUAGE, isLanguage, type Language } from '../shared/i18n'
 import { ORssError } from './errors'
+import { t } from './locale'
 
 type DB = Database.Database
 
@@ -74,9 +76,9 @@ export function updateFeedMetadata(
 
 export function updateFeedRecord(db: DB, id: number, patch: UpdateFeedPatch): Feed {
   const existing = getFeedById(db, id)
-  if (!existing) throw new ORssError('NOT_FOUND', 'El feed no existe.')
+  if (!existing) throw new ORssError('NOT_FOUND', t('errors.feedNotFound'))
 
-  const title = patch.title !== undefined ? validateTitle(patch.title, 'El título del feed') : existing.title
+  const title = patch.title !== undefined ? validateTitle(patch.title, t('fields.feedTitle')) : existing.title
   let categoryId = existing.category_id
 
   if (patch.category_id !== undefined) {
@@ -84,20 +86,20 @@ export function updateFeedRecord(db: DB, id: number, patch: UpdateFeedPatch): Fe
       categoryId = null
     } else {
       const category = db.prepare('SELECT id FROM categories WHERE id = ?').get(patch.category_id) as { id: number } | undefined
-      if (!category) throw new ORssError('INVALID_INPUT', 'La categoría seleccionada no existe.')
+      if (!category) throw new ORssError('INVALID_INPUT', t('errors.categorySelectedNotFound'))
       categoryId = category.id
     }
   }
 
   db.prepare('UPDATE feeds SET title = ?, category_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(title, categoryId, id)
   const updated = getFeedById(db, id)
-  if (!updated) throw new ORssError('NOT_FOUND', 'El feed no existe.')
+  if (!updated) throw new ORssError('NOT_FOUND', t('errors.feedNotFound'))
   return updated
 }
 
 export function deleteFeedRecord(db: DB, id: number): void {
   const result = db.prepare('DELETE FROM feeds WHERE id = ?').run(id)
-  if (result.changes === 0) throw new ORssError('NOT_FOUND', 'El feed no existe.')
+  if (result.changes === 0) throw new ORssError('NOT_FOUND', t('errors.feedNotFound'))
 }
 
 export interface RefreshableFeed {
@@ -222,7 +224,7 @@ export function searchArticles(db: DB, query: string, options: { limit?: number;
 
 export function markArticleRead(db: DB, id: number, isRead: boolean): number {
   const result = db.prepare('UPDATE articles SET is_read = ? WHERE id = ?').run(isRead ? 1 : 0, id)
-  if (result.changes === 0) throw new ORssError('NOT_FOUND', 'El artículo no existe.')
+  if (result.changes === 0) throw new ORssError('NOT_FOUND', t('errors.articleNotFound'))
   return isRead ? 1 : 0
 }
 
@@ -241,7 +243,7 @@ export function markAllRead(db: DB, input: MarkAllReadInput): number {
 
 export function toggleFavorite(db: DB, id: number): number {
   const row = db.prepare('SELECT is_favorite FROM articles WHERE id = ?').get(id) as { is_favorite: number } | undefined
-  if (!row) throw new ORssError('NOT_FOUND', 'El artículo no existe.')
+  if (!row) throw new ORssError('NOT_FOUND', t('errors.articleNotFound'))
   const next = row.is_favorite ? 0 : 1
   db.prepare('UPDATE articles SET is_favorite = ? WHERE id = ?').run(next, id)
   return next
@@ -249,7 +251,7 @@ export function toggleFavorite(db: DB, id: number): number {
 
 export function toggleSaved(db: DB, id: number): number {
   const row = db.prepare('SELECT is_saved FROM articles WHERE id = ?').get(id) as { is_saved: number } | undefined
-  if (!row) throw new ORssError('NOT_FOUND', 'El artículo no existe.')
+  if (!row) throw new ORssError('NOT_FOUND', t('errors.articleNotFound'))
   const next = row.is_saved ? 0 : 1
   db.prepare('UPDATE articles SET is_saved = ? WHERE id = ?').run(next, id)
   return next
@@ -273,15 +275,15 @@ export function getUnreadCounts(db: DB): UnreadCount[] {
 
 function validateCategoryName(name: string): string {
   const trimmed = (name ?? '').trim().replace(/\s+/g, ' ')
-  if (!trimmed) throw new ORssError('INVALID_INPUT', 'El nombre de la categoría no puede estar vacío.')
-  if (trimmed.length > 60) throw new ORssError('INVALID_INPUT', 'El nombre de la categoría es demasiado largo (máximo 60 caracteres).')
+  if (!trimmed) throw new ORssError('INVALID_INPUT', t('errors.categoryNameEmpty'))
+  if (trimmed.length > 60) throw new ORssError('INVALID_INPUT', t('errors.categoryNameTooLong'))
   return trimmed
 }
 
 function validateTitle(title: string, label: string): string {
   const trimmed = (title ?? '').trim()
-  if (!trimmed) throw new ORssError('INVALID_INPUT', `${label} no puede estar vacío.`)
-  if (trimmed.length > 300) throw new ORssError('INVALID_INPUT', `${label} es demasiado largo (máximo 300 caracteres).`)
+  if (!trimmed) throw new ORssError('INVALID_INPUT', t('errors.fieldEmpty', { field: label }))
+  if (trimmed.length > 300) throw new ORssError('INVALID_INPUT', t('errors.fieldTooLong', { field: label, max: 300 }))
   return trimmed
 }
 
@@ -296,10 +298,10 @@ export function getCategoryById(db: DB, id: number): Category | undefined {
 export function addCategory(db: DB, rawName: string): Category {
   const name = validateCategoryName(rawName)
   const existing = db.prepare('SELECT id FROM categories WHERE name = ?').get(name) as { id: number } | undefined
-  if (existing) throw new ORssError('DUPLICATE', `Ya existe una categoría llamada "${name}".`)
+  if (existing) throw new ORssError('DUPLICATE', t('errors.categoryDuplicate', { name }))
   const result = db.prepare('INSERT INTO categories (name) VALUES (?)').run(name)
   const created = getCategoryById(db, Number(result.lastInsertRowid))
-  if (!created) throw new ORssError('DB_ERROR', 'No se pudo crear la categoría.')
+  if (!created) throw new ORssError('DB_ERROR', t('errors.categoryCreateFailed'))
   return created
 }
 
@@ -316,18 +318,18 @@ export function ensureCategory(db: DB, rawName: string): number | null {
 export function renameCategory(db: DB, id: number, rawName: string): Category {
   const name = validateCategoryName(rawName)
   const current = getCategoryById(db, id)
-  if (!current) throw new ORssError('NOT_FOUND', 'La categoría no existe.')
+  if (!current) throw new ORssError('NOT_FOUND', t('errors.categoryNotFound'))
   const clash = db.prepare('SELECT id FROM categories WHERE name = ? AND id <> ?').get(name, id) as { id: number } | undefined
-  if (clash) throw new ORssError('DUPLICATE', `Ya existe una categoría llamada "${name}".`)
+  if (clash) throw new ORssError('DUPLICATE', t('errors.categoryDuplicate', { name }))
   db.prepare('UPDATE categories SET name = ? WHERE id = ?').run(name, id)
   const updated = getCategoryById(db, id)
-  if (!updated) throw new ORssError('NOT_FOUND', 'La categoría no existe.')
+  if (!updated) throw new ORssError('NOT_FOUND', t('errors.categoryNotFound'))
   return updated
 }
 
 export function deleteCategoryRecord(db: DB, id: number): void {
   const current = getCategoryById(db, id)
-  if (!current) throw new ORssError('NOT_FOUND', 'La categoría no existe.')
+  if (!current) throw new ORssError('NOT_FOUND', t('errors.categoryNotFound'))
   db.transaction(() => {
     db.prepare('UPDATE feeds SET category_id = NULL WHERE category_id = ?').run(id)
     db.prepare('DELETE FROM categories WHERE id = ?').run(id)
@@ -337,6 +339,13 @@ export function deleteCategoryRecord(db: DB, id: number): void {
 // ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
+
+export function getStoredLanguage(db: DB): Language | undefined {
+  const row = db.prepare("SELECT value FROM settings WHERE key = 'language'").get() as
+    | { value: string }
+    | undefined
+  return row && isLanguage(row.value) ? row.value : undefined
+}
 
 export function getSettings(db: DB): AppSettings {
   const rows = db.prepare('SELECT key, value FROM settings').all() as { key: string; value: string }[]
@@ -348,23 +357,34 @@ export function getSettings(db: DB): AppSettings {
     Number.isFinite(parsedFont) && parsedFont >= MIN_FONT_SIZE && parsedFont <= MAX_FONT_SIZE
       ? Math.floor(parsedFont)
       : DEFAULT_FONT_SIZE
-  return { theme, fontSize }
+  const storedLanguage = map.get('language')
+  const language: Language = isLanguage(storedLanguage) ? storedLanguage : DEFAULT_LANGUAGE
+  return { theme, fontSize, language }
 }
 
 export function updateSettings(db: DB, patch: Partial<AppSettings>): AppSettings {
   const upsert = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
   if (patch.theme !== undefined) {
     if (patch.theme !== 'dark' && patch.theme !== 'light') {
-      throw new ORssError('INVALID_INPUT', 'Tema no válido.')
+      throw new ORssError('INVALID_INPUT', t('errors.themeInvalid'))
     }
     upsert.run('theme', patch.theme)
   }
   if (patch.fontSize !== undefined) {
     const size = Number(patch.fontSize)
     if (!Number.isFinite(size) || size < MIN_FONT_SIZE || size > MAX_FONT_SIZE) {
-      throw new ORssError('INVALID_INPUT', `Tamaño de letra no válido (entre ${MIN_FONT_SIZE} y ${MAX_FONT_SIZE}).`)
+      throw new ORssError(
+        'INVALID_INPUT',
+        t('errors.fontSizeInvalid', { min: MIN_FONT_SIZE, max: MAX_FONT_SIZE })
+      )
     }
     upsert.run('fontSize', String(Math.round(size)))
+  }
+  if (patch.language !== undefined) {
+    if (!isLanguage(patch.language)) {
+      throw new ORssError('INVALID_INPUT', t('errors.languageInvalid'))
+    }
+    upsert.run('language', patch.language)
   }
   return getSettings(db)
 }

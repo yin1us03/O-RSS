@@ -3,6 +3,7 @@
 
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useI18n } from '../i18n'
 import { XIcon } from './Icons'
 
 const modalStack: symbol[] = []
@@ -26,6 +27,7 @@ export default function Modal({
   zClass = 'z-50',
   closeDisabled = false,
 }: ModalProps) {
+  const { t } = useI18n()
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
@@ -81,8 +83,8 @@ export default function Modal({
             onClick={onClose}
             disabled={closeDisabled}
             className="btn-icon text-app-muted hover:text-app-text disabled:opacity-40"
-            aria-label="Cerrar"
-            title="Cerrar (Esc)"
+            aria-label={t('modal.closeAria')}
+            title={t('modal.closeTitle')}
           >
             <XIcon className="w-4 h-4" />
           </button>

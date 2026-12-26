@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { AppError, ErrorCode } from '../shared/types'
+import { t } from './locale'
 
 export class ORssError extends Error {
   code: ErrorCode
@@ -24,9 +25,9 @@ export function toAppError(err: unknown): AppError {
   }
   if (err instanceof Error) {
     if (err.name === 'AbortError' || err.name === 'TimeoutError') {
-      return { code: 'TIMEOUT', message: 'La solicitud tardó demasiado. Inténtalo de nuevo.' }
+      return { code: 'TIMEOUT', message: t('errors.requestTimeoutGeneric') }
     }
-    return { code: 'UNKNOWN', message: err.message || 'Error inesperado' }
+    return { code: 'UNKNOWN', message: err.message || t('errors.unexpected') }
   }
   return { code: 'UNKNOWN', message: String(err) }
 }
