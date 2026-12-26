@@ -43,6 +43,8 @@ A fast, modern desktop RSS reader built with Electron, React, TypeScript and SQL
 
 The download button at the top points directly to the latest Windows x64 installer (`O-RSS-Setup-1.0.0.exe`), a standalone NSIS package that installs O-RSS for the current user. During installation you can choose between **English** and **Spanish**. On first launch, O-RSS uses the language chosen in the installer; you can change it later from the language selector at the bottom of the sidebar.
 
+Windows releases are code-signed by SignPath Foundation through SignPath.io. The signer shown in Windows is **SignPath Foundation**; see [Code signing policy](#code-signing-policy).
+
 ### Build from source
 
 Requires Node.js 20 or later.
@@ -104,6 +106,15 @@ The O-RSS logo (the "O" with RSS waves), icons and banners live in [`brand/`](br
 - `brand/windows/icon.ico` and `brand/macos/icon.icns`: application icons.
 - `brand/favicon/`: favicon in SVG, ICO and PNG.
 - `brand/banners/`: README banner (1600×400) and GitHub social preview (1280×640).
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [Eugenio Moreta Villar (@yin1us03)](https://github.com/yin1us03)
+- Approvers: [Eugenio Moreta Villar (@yin1us03)](https://github.com/yin1us03)
+
+Privacy policy: O-RSS stores feeds, articles, settings and reading state locally on your computer (the SQLite database is stored in the app's user data folder, `%APPDATA%\O-RSS` on Windows). This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it: it only connects to the feed, website and icon URLs you add in order to fetch and refresh content, and opens external links in your system browser when you click them. It does not collect telemetry, require accounts or use third-party servers.
 
 ## License
 

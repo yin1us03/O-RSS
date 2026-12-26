@@ -11,7 +11,10 @@ release/
 # Local test harness and working notes
 tests/
 scripts/
-.github/
+.github/*
+!.github/workflows/
+.github/workflows/*
+!.github/workflows/code-signing.yml
 vitest.config.ts
 plan_correcion_fallos_11_09_26.txt
 sesion_11_09_26.txt
