@@ -25,6 +25,19 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Check SignPath configuration
+        shell: pwsh
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORG_ID: ${{ vars.SIGNPATH_ORG_ID }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SIGNPATH_API_TOKEN)) {
+            throw 'Missing repository secret SIGNPATH_API_TOKEN. See signing/README.md.'
+          }
+          if ([string]::IsNullOrWhiteSpace($env:SIGNPATH_ORG_ID)) {
+            throw 'Missing repository variable SIGNPATH_ORG_ID. See signing/README.md.'
+          }
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
