@@ -7,12 +7,9 @@
 
 A fast, modern desktop RSS reader built with Electron, React, TypeScript and SQLite.
 
-<table>
-  <tr>
-    <td align="center"><a href="https://github.com/yin1us03/O-RSS/releases/latest/download/O-RSS-Setup-1.0.0.exe"><img src="brand/buttons/o-rss-download-windows.svg" alt="Download O-RSS for Windows x64" width="350" height="60"></a></td>
-    <td>⚠️ <strong>Current installer is unsigned:</strong> Windows may show <strong>“Windows protected your PC”</strong> (SmartScreen) or <strong>“Unknown publisher”</strong> (UAC). Click <strong>More info → Run anyway</strong> to install. Code signing by SignPath Foundation is pending.</td>
-  </tr>
-</table>
+<p align="center"><a href="https://github.com/yin1us03/O-RSS/releases/latest/download/O-RSS-Setup-1.0.0.exe"><img src="brand/buttons/o-rss-download-windows.svg" alt="Download O-RSS for Windows x64" width="350" height="60"></a></p>
+
+<p align="center">⚠️ <strong>Current installer is unsigned:</strong> Windows may show <strong>“Windows protected your PC”</strong> (SmartScreen) or <strong>“Unknown publisher”</strong> (UAC). Click <strong>More info → Run anyway</strong> to install. Code signing by SignPath Foundation is pending.</p>
 
 ## Features
 
