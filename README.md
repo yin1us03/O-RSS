@@ -7,7 +7,12 @@
 
 A fast, modern desktop RSS reader built with Electron, React, TypeScript and SQLite.
 
-<p align="center"><a href="https://github.com/yin1us03/O-RSS/releases/latest/download/O-RSS-Setup-1.0.0.exe"><img src="brand/buttons/o-rss-download-windows.svg" alt="Download O-RSS for Windows x64" width="350" height="60"></a></p>
+<table>
+  <tr>
+    <td align="center"><a href="https://github.com/yin1us03/O-RSS/releases/latest/download/O-RSS-Setup-1.0.0.exe"><img src="brand/buttons/o-rss-download-windows.svg" alt="Download O-RSS for Windows x64" width="350" height="60"></a></td>
+    <td>⚠️ <strong>Current installer is unsigned:</strong> Windows may show <strong>“Windows protected your PC”</strong> (SmartScreen) or <strong>“Unknown publisher”</strong> (UAC). Click <strong>More info → Run anyway</strong> to install. Code signing by SignPath Foundation is pending.</td>
+  </tr>
+</table>
 
 ## Features
 
@@ -43,7 +48,7 @@ A fast, modern desktop RSS reader built with Electron, React, TypeScript and SQL
 
 The download button at the top points directly to the latest Windows x64 installer (`O-RSS-Setup-1.0.0.exe`), a standalone NSIS package that installs O-RSS for the current user. During installation you can choose between **English** and **Spanish**. On first launch, O-RSS uses the language chosen in the installer; you can change it later from the language selector at the bottom of the sidebar.
 
-Windows releases are code-signed by SignPath Foundation through SignPath.io. The signer shown in Windows is **SignPath Foundation**; see [Code signing policy](#code-signing-policy).
+Code signing by SignPath Foundation through SignPath.io is pending. The current `v1.0.0` installer is not yet signed, so Windows may display SmartScreen or “Unknown publisher” warnings; the signer shown in Windows will be **SignPath Foundation** once signing is enabled. See [Code signing policy](#code-signing-policy).
 
 ### Build from source
 
